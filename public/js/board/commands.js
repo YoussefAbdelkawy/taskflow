@@ -57,12 +57,13 @@ const boardCommands = (() => {
       return result;
     }
 
-    /** Undoes the last remembered move; if that fails it stays remembered, so Undo can be retried. */
-    async undo() {
+    /** Undoes the last remembered move when it matches; failures stay remembered for retry. */
+    async undo(expectedCommand) {
       const last = this.#done.at(-1);
-      if (!last) return;
+      if (!last || (expectedCommand && last !== expectedCommand)) return false;
       await last.undo();
       this.#done.pop();
+      return true;
     }
 
     canUndo() {

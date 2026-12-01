@@ -1,4 +1,4 @@
-/* global api, layout, ui */
+/* global api, layout, ui, activityFeed */
 // FR1 + FR8 task page (task.html?id=<id>): details, status buttons and history (FR1), the
 // Edit dialog (US8-2) and Delete after confirming (US8-3). The server decides every
 // permission; hiding Edit/Delete from members is only for convenience.
@@ -125,7 +125,10 @@
       projectLink.textContent = project.name;
       projectLink.href = `project.html?id=${task.projectId}`;
       showTask(members.find((member) => member.id === user.id)?.role === 'MANAGER');
-      await showHistory(); // 2. empty or 3. success
+      await Promise.all([
+        showHistory(),
+        activityFeed.loadTask({ taskId, container: document.getElementById('task-activity') }),
+      ]); // 2. empty or 3. success
     } catch (error) {
       showError(error); // 4. error
     }

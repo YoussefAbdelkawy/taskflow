@@ -2,18 +2,18 @@
 
 One section per pattern: the problem, the pattern, where it is in the code, why it beats the obvious alternative, and how to extend it. Milestone 3 asks for at least two patterns, implemented and justified; each member explains the pattern of their own FR in the discussion.
 
-| Pattern                               | FR            | Owner                | Where                                   |
-| ------------------------------------- | ------------- | -------------------- | --------------------------------------- |
-| Repository                            | all           | team (Fady explains) | `src/data-access/repositories/`         |
-| Dependency injection                  | all           | team                 | `src/container.js`                      |
-| Observer                              | FR1, FR2, FR3 | team                 | `src/business/events/EventPublisher.js` |
-| Strategy (recurrence)                 | FR2           | Youssef              | `src/business/rules/recurrence/`        |
-| Builder (reports)                     | FR7           | Youssef              | `src/business/reports/ReportBuilder.js` |
-| Strategy (export formats)             | FR7           | Youssef              | `src/business/reports/exporters/`       |
-| Command                               | FR8           | Nazmy                | `public/js/board/commands.js`           |
-| Observer subscriber `ActivityService` | FR9           | Ali                  | to do                                   |
-| Facade                                | FR11          | Mostafa              | `SearchService` (to do)                 |
-| Factory Method                        | FR12          | Tony                 | `NotificationFactory` (to do)           |
+| Pattern                               | FR            | Owner                | Where                                      |
+| ------------------------------------- | ------------- | -------------------- | ------------------------------------------ |
+| Repository                            | all           | team (Fady explains) | `src/data-access/repositories/`            |
+| Dependency injection                  | all           | team                 | `src/container.js`                         |
+| Observer                              | FR1, FR2, FR3 | team                 | `src/business/events/EventPublisher.js`    |
+| Strategy (recurrence)                 | FR2           | Youssef              | `src/business/rules/recurrence/`           |
+| Builder (reports)                     | FR7           | Youssef              | `src/business/reports/ReportBuilder.js`    |
+| Strategy (export formats)             | FR7           | Youssef              | `src/business/reports/exporters/`          |
+| Command                               | FR8           | Nazmy                | `public/js/board/commands.js`              |
+| Observer subscriber `ActivityService` | FR9           | Ali                  | `src/business/services/ActivityService.js` |
+| Facade                                | FR11          | Mostafa              | `SearchService` (to do)                    |
+| Factory Method                        | FR12          | Tony                 | `NotificationFactory` (to do)              |
 
 ---
 
@@ -39,7 +39,7 @@ One section per pattern: the problem, the pattern, where it is in the code, why 
 - **Pattern:** `TaskService` publishes events to `EventPublisher` (the subject); `RecurrenceService` and `NotificationService` subscribe as observers.
 - **Where:** `src/business/events/EventPublisher.js`, `TaskObserver.js` (the interface); subscriptions in `src/container.js:123`.
 - **Why not direct calls:** every new reaction would change `TaskService` (breaks open/closed), and one failing reaction could stop the task update. `EventPublisher.publish` isolates observers.
-- **Extend:** write a class with `onTaskEvent(event)` and subscribe it in `container.js`. Ali's `ActivityService` (FR9) is the next one.
+- **Extend:** write a class with `onTaskEvent(event)` and subscribe it in `container.js`. `ActivityService` (FR9) records task and dependency changes without coupling that persistence to the services.
 
 ## Strategy: recurrence (FR2)
 
@@ -85,7 +85,11 @@ One section per pattern: the problem, the pattern, where it is in the code, why 
 
 ## Observer subscriber `ActivityService` (FR9, Ali)
 
-To do.
+- **Problem:** members need a durable record of project and task changes, but task and dependency actions must still succeed if activity storage is unavailable (NFR9).
+- **Pattern:** `ActivityService` observes task and dependency events through `EventPublisher`, formats them into activity entries, and stores them through `TaskActivityRepository`. Observer failures are logged and isolated by `EventPublisher`.
+- **Where:** `src/business/services/ActivityService.js`, `src/data-access/repositories/TaskActivityRepository.js`, and the subscriptions in `src/container.js`. `GET /api/projects/:id/activity` and `GET /api/tasks/:id/activity` return member-only pages of 20 newest entries; task deletion preserves its project-feed entry with a null task reference.
+- **Why not write activity inside each service:** that would make activity storage part of the task/dependency transaction and could prevent the requested change when an observer write fails.
+- **Extend:** add a supported event and its summary formatter to `ActivityService`; keep writes on the observer path so the originating action stays independent.
 
 ## Facade (FR11, Mostafa)
 

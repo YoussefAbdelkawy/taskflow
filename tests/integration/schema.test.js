@@ -5,7 +5,7 @@ const { createConnection } = require('../../src/data-access/database/connection'
 const SCHEMA_FILE = path.join(__dirname, '../../src/data-access/database/schema.sql');
 
 describe('schema.sql', () => {
-  it('creates all 9 tables from the Milestone 1 ER diagram', () => {
+  it('creates the project, task and activity tables', () => {
     const db = createConnection(':memory:');
 
     const names = db
@@ -20,6 +20,7 @@ describe('schema.sql', () => {
       'project_members',
       'projects',
       'recurrence_rules',
+      'task_activities',
       'task_dependencies',
       'task_status_history',
       'tasks',

@@ -65,10 +65,11 @@ const pickEdits = (changes) =>
   );
 
 // The event shape every observer receives (team contract)
-const taskEvent = (type, { task, actorId }) => ({
+const taskEvent = (type, { task, actorId, ...details }) => ({
   type,
   task,
   actorId,
+  ...details,
   occurredAt: new Date().toISOString(),
 });
 
@@ -105,7 +106,7 @@ class TaskService {
    * @param {{ id: number }} user - the logged-in user (req.user)
    * @returns {object} the saved task
    * requires: user is logged in
-   * effects: saves the task as TO_DO, publishes TASK_ASSIGNED and returns the task;
+   * effects: saves the task as TO_DO, publishes TASK_CREATED and TASK_ASSIGNED, then returns it;
    *          throws ForbiddenError if user is not a manager of the project (checked first),
    *          ValidationError if the assignee is missing or not a project member, or if
    *          title, dueDate (YYYY-MM-DD) or priority is missing or invalid
@@ -132,6 +133,7 @@ class TaskService {
       priority,
       status: TaskStatus.TO_DO,
     });
+    this.eventPublisher.publish(taskEvent(EventNames.TASK_CREATED, { task, actorId: user.id }));
     this.eventPublisher.publish(taskEvent(EventNames.TASK_ASSIGNED, { task, actorId: user.id }));
     return task;
   }
@@ -169,7 +171,7 @@ class TaskService {
       changedBy: user.id,
       changedAt: new Date().toISOString(),
     });
-    this.#publishStatusEvents(updated, user.id);
+    this.#publishStatusEvents(updated, user.id, task.status);
     return updated;
   }
 
@@ -282,7 +284,7 @@ class TaskService {
    * @returns {object} the updated task
    * requires: user is logged in
    * effects: saves only the editable fields that were sent (status and project are ignored)
-   *          and returns the task; publishes TASK_ASSIGNED when the assignee changes.
+   *          and returns the task; publishes TASK_UPDATED and TASK_ASSIGNED when applicable.
    *          Throws, in this order: NotFoundError if the task does not exist;
    *          ForbiddenError if user is not a manager of its project; ValidationError if the
    *          new assignee is not a project member or a field is invalid (same rules as create)
@@ -303,6 +305,16 @@ class TaskService {
     if (edits.title !== undefined) edits.title = edits.title.trim();
 
     const updated = this.taskRepository.update(task.id, edits);
+    if (Object.keys(edits).length > 0) {
+      this.eventPublisher.publish(
+        taskEvent(EventNames.TASK_UPDATED, {
+          task: updated,
+          actorId: user.id,
+          previousTask: task,
+          changes: edits,
+        }),
+      );
+    }
     if (isNewAssignee) {
       this.eventPublisher.publish(
         taskEvent(EventNames.TASK_ASSIGNED, { task: updated, actorId: user.id }),
@@ -328,6 +340,7 @@ class TaskService {
       throw new ForbiddenError('Only a project manager can delete tasks');
     }
     this.taskRepository.delete(task.id);
+    this.eventPublisher.publish(taskEvent(EventNames.TASK_DELETED, { task, actorId: user.id }));
   }
 
   #findTask(taskId) {
@@ -350,11 +363,15 @@ class TaskService {
     return this.dependencyService.isBlocked(task.id);
   }
 
-  #publishStatusEvents(task, actorId) {
-    this.eventPublisher.publish(taskEvent(EventNames.TASK_STATUS_CHANGED, { task, actorId }));
+  #publishStatusEvents(task, actorId, oldStatus) {
+    this.eventPublisher.publish(
+      taskEvent(EventNames.TASK_STATUS_CHANGED, { task, actorId, oldStatus }),
+    );
     // FR2 (recurrence) listens for this one
     if (task.status === TaskStatus.DONE) {
-      this.eventPublisher.publish(taskEvent(EventNames.TASK_COMPLETED, { task, actorId }));
+      this.eventPublisher.publish(
+        taskEvent(EventNames.TASK_COMPLETED, { task, actorId, oldStatus }),
+      );
     }
   }
 }

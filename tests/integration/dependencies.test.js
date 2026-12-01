@@ -71,6 +71,14 @@ describe('dependencies API (FR6)', () => {
   const getDependencies = (as, taskId) =>
     request(app).get(`/api/tasks/${taskId}/dependencies`).set('Authorization', auth[as]);
 
+  const getCandidates = (as, taskId) =>
+    request(app).get(`/api/tasks/${taskId}/dependencies/candidates`).set('Authorization', auth[as]);
+
+  const removeDependency = (as, taskId, dependsOnId) =>
+    request(app)
+      .delete(`/api/tasks/${taskId}/dependencies/${dependsOnId}`)
+      .set('Authorization', auth[as]);
+
   const changeStatus = (as, taskId, status) =>
     request(app)
       .patch(`/api/tasks/${taskId}/status`)
@@ -142,6 +150,41 @@ describe('dependencies API (FR6)', () => {
     expect(response.body).toEqual({
       error: 'Only a project manager can add dependencies',
     });
+  });
+
+  it('US9-2 removes a dependency and unblocks its task', async () => {
+    await addDependency('mona', taskB.id, taskA.id);
+
+    const removed = await removeDependency('mona', taskB.id, taskA.id);
+    const dependencies = await getDependencies('karim', taskB.id);
+
+    expect(removed.status).toBe(204);
+    expect(removed.text).toBe('');
+    expect(dependencies.body).toMatchObject({ prerequisites: [], isBlocked: false });
+  });
+
+  it('US9-2 dependency candidates exclude self, existing links and cycle-forming choices', async () => {
+    await addDependency('mona', taskB.id, taskA.id);
+    const taskC = (await createTask('mona', newTask({ title: 'C' }))).body;
+
+    const candidates = await getCandidates('mona', taskA.id);
+
+    expect(candidates.status).toBe(200);
+    expect(candidates.body).toEqual([{ id: taskC.id, title: 'C', status: 'TO_DO' }]);
+  });
+
+  it('US9-2 members cannot search or remove dependencies; a missing link returns 404', async () => {
+    await addDependency('mona', taskB.id, taskA.id);
+    const taskC = (await createTask('mona', newTask({ title: 'C' }))).body;
+
+    const candidates = await getCandidates('karim', taskB.id);
+    const memberRemove = await removeDependency('karim', taskB.id, taskA.id);
+    const missing = await removeDependency('mona', taskB.id, taskC.id);
+
+    expect(candidates.status).toBe(403);
+    expect(memberRemove.status).toBe(403);
+    expect(missing.status).toBe(404);
+    expect((await getDependencies('karim', taskB.id)).body.prerequisites).toHaveLength(1);
   });
 
   it('NFR Security: a non-member cannot read dependencies → 403', async () => {
