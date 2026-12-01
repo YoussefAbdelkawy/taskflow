@@ -20,6 +20,7 @@ const RecurrenceRuleRepository = require('./data-access/repositories/RecurrenceR
 const TaskStatusHistoryRepository = require('./data-access/repositories/TaskStatusHistoryRepository');
 const SessionRepository = require('./data-access/repositories/SessionRepository');
 const TaskDependencyRepository = require('./data-access/repositories/TaskDependencyRepository');
+const TaskActivityRepository = require('./data-access/repositories/TaskActivityRepository');
 const CommentRepository = require('./data-access/repositories/CommentRepository');
 const NotificationRepository = require('./data-access/repositories/NotificationRepository');
 const ReportRepository = require('./data-access/repositories/ReportRepository');
@@ -35,6 +36,7 @@ const ProjectService = require('./business/services/ProjectService');
 const CommentService = require('./business/services/CommentService');
 const NotificationService = require('./business/services/NotificationService');
 const ReportService = require('./business/services/ReportService');
+const ActivityService = require('./business/services/ActivityService');
 
 const HealthController = require('./presentation/controllers/HealthController');
 const AuthController = require('./presentation/controllers/AuthController');
@@ -45,6 +47,7 @@ const ProjectController = require('./presentation/controllers/ProjectController'
 const CommentController = require('./presentation/controllers/CommentController');
 const NotificationController = require('./presentation/controllers/NotificationController');
 const ReportController = require('./presentation/controllers/ReportController');
+const ActivityController = require('./presentation/controllers/ActivityController');
 
 const { createAuthenticate } = require('./presentation/middleware/authenticate');
 const Scheduler = require('./presentation/scheduler/Scheduler');
@@ -60,6 +63,7 @@ function createContainer({ databasePath, schedulerIntervalMs = config.schedulerI
     session: new SessionRepository(),
     taskStatusHistory: new TaskStatusHistoryRepository(db),
     taskDependency: new TaskDependencyRepository(db),
+    taskActivity: new TaskActivityRepository(db),
     comment: new CommentRepository(db),
     notification: new NotificationRepository(db),
     report: new ReportRepository(db),
@@ -86,6 +90,14 @@ function createContainer({ databasePath, schedulerIntervalMs = config.schedulerI
   services.dependency = new DependencyService({
     taskRepository: repositories.task,
     taskDependencyRepository: repositories.taskDependency,
+    authorizationService: services.authorization,
+    eventPublisher,
+  });
+  services.activity = new ActivityService({
+    activityRepository: repositories.taskActivity,
+    taskRepository: repositories.task,
+    projectRepository: repositories.project,
+    userRepository: repositories.user,
     authorizationService: services.authorization,
   });
   services.project = new ProjectService({
@@ -122,6 +134,7 @@ function createContainer({ databasePath, schedulerIntervalMs = config.schedulerI
   // FR2 listens for TASK_COMPLETED (TaskService publishes it from turn 2 on)
   eventPublisher.subscribe(services.recurrence);
   eventPublisher.subscribe(services.notification);
+  eventPublisher.subscribe(services.activity);
 
   // 3. Presentation
   const controllers = {
@@ -134,6 +147,7 @@ function createContainer({ databasePath, schedulerIntervalMs = config.schedulerI
     comment: new CommentController({ commentService: services.comment }),
     notification: new NotificationController({ notificationService: services.notification }),
     report: new ReportController({ reportService: services.report }),
+    activity: new ActivityController({ activityService: services.activity }),
   };
   const middleware = { authenticate: createAuthenticate(services.auth) };
   // Built here, started only by server.js

@@ -1,7 +1,6 @@
-/* global api, layout, ui, kanban */
-// FR8 project page (project.html?id=<id>): the Board tab (js/board/board.js), the List tab and
-// the "New task" dialog for managers. The server checks every permission; hiding the button
-// for members is only for convenience.
+/* global api, layout, ui, kanban, activityFeed */
+// FR8/FR9 project page (project.html?id=<id>): board, list, activity and the manager task dialog.
+// The server checks every permission; hiding the button for members is only for convenience.
 (() => {
   const projectId = encodeURIComponent(new URLSearchParams(location.search).get('id'));
   const body = document.getElementById('project-body');
@@ -9,6 +8,7 @@
   const boardContainer = document.getElementById('board');
   const projectName = document.getElementById('project-name');
   const taskList = document.getElementById('task-list');
+  const activityPanel = document.getElementById('activity-panel');
   const newTaskButton = document.getElementById('new-task');
   const dialog = document.getElementById('new-task-dialog');
   const form = document.getElementById('new-task-form');
@@ -143,6 +143,11 @@
 
   newTaskButton.addEventListener('click', openDialog);
   document.getElementById('new-task-cancel').addEventListener('click', () => dialog.close());
+  document
+    .getElementById('tab-activity')
+    .addEventListener('click', () =>
+      activityFeed.loadProject({ projectId, container: activityPanel }),
+    );
 
   load();
 })();

@@ -33,7 +33,9 @@ function createRoutes({ controllers, authenticate }) {
 
   // FR6: task dependencies
   router.post('/tasks/:id/dependencies', controllers.dependency.create);
+  router.get('/tasks/:id/dependencies/candidates', controllers.dependency.listCandidates);
   router.get('/tasks/:id/dependencies', controllers.dependency.list);
+  router.delete('/tasks/:id/dependencies/:dependsOnId', controllers.dependency.remove);
 
   // FR1: task assignment and status (/tasks/mine must come before /tasks/:id)
   router.post('/projects/:projectId/tasks', controllers.task.create);
@@ -62,6 +64,10 @@ function createRoutes({ controllers, authenticate }) {
   router.get('/projects/:id/report', controllers.report.getReport);
   router.get('/projects/:id/report.csv', controllers.report.exportCsv);
   router.get('/dashboard', controllers.report.getDashboard);
+
+  // FR9: project and task activity (members only)
+  router.get('/projects/:id/activity', controllers.activity.listProject);
+  router.get('/tasks/:id/activity', controllers.activity.listTask);
 
   // 4. Anything else under /api: a JSON 404 through errorHandler (must stay last)
   router.use((req) => {
