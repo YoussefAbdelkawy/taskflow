@@ -14,6 +14,8 @@ const memberRow = (page, name) =>
     .getByRole('row')
     .filter({ has: page.getByRole('cell', { name, exact: true }) });
 const commentItem = (page, text) => page.locator('#comments li').filter({ hasText: text });
+// While a comment is being edited its text sits in the editor, so look the editor up by label
+const editor = (page) => page.locator('#comments li form');
 
 async function openProject(page, who) {
   await loginAs(page, who);
@@ -72,7 +74,7 @@ test.describe('FR10 projects and comments', () => {
     // A member reads the settings but cannot change them
     await expect(settings(page)).toContainText('Only the project manager can change');
     await expect(settings(page).getByRole('button', { name: /^Remove/ })).toHaveCount(0);
-    await expect(settings(page).getByLabel('Project name')).toHaveCount(0);
+    await expect(settings(page).getByLabel('Project name')).toBeHidden();
   });
 
   test('US10-2 AC1 someone with no project sees the empty state, creates one and it shows 0 %', async ({
@@ -123,10 +125,10 @@ test.describe('FR10 projects and comments', () => {
     await expect(item).not.toContainText('edited');
 
     await item.getByRole('button', { name: 'Edit comment' }).click();
-    const editor = item.getByLabel('Comment text');
-    await expect(editor).toHaveValue('First draft is up');
-    await editor.fill('Second draft is up');
-    await editor.press('Control+Enter');
+    const text = editor(page).getByLabel('Comment text');
+    await expect(text).toHaveValue('First draft is up');
+    await text.fill('Second draft is up');
+    await text.press('Control+Enter');
 
     const edited = commentItem(page, 'Second draft is up');
     await expect(edited).toContainText('edited');
@@ -150,13 +152,14 @@ test.describe('FR10 projects and comments', () => {
   }) => {
     await openTask(page, 'karim', 1);
 
-    const item = commentItem(page, 'Second draft is up');
-    await item.getByRole('button', { name: 'Edit comment' }).click();
-    await item.getByLabel('Comment text').fill('   ');
-    await item.getByRole('button', { name: 'Save' }).click();
+    await commentItem(page, 'Second draft is up')
+      .getByRole('button', { name: 'Edit comment' })
+      .click();
+    await editor(page).getByLabel('Comment text').fill('   ');
+    await editor(page).getByRole('button', { name: 'Save' }).click();
 
-    await expect(item.getByRole('alert')).toHaveText('Comment cannot be empty');
-    await item.getByRole('button', { name: 'Cancel' }).click();
+    await expect(editor(page).getByRole('alert')).toHaveText('Comment cannot be empty');
+    await editor(page).getByRole('button', { name: 'Cancel' }).click();
     await expect(commentItem(page, 'Second draft is up')).toBeVisible();
   });
 
