@@ -1,5 +1,5 @@
 const BaseRepository = require('./BaseRepository');
-const { toRow, insertRow, updateRow, deleteRow } = require('./sqlHelpers');
+const { toRow, insertRow, updateRow, deleteRow, likePattern } = require('./sqlHelpers');
 const { Role, TaskStatus } = require('../../domain/enums');
 
 const TABLE = 'projects';
@@ -213,6 +213,26 @@ class ProjectRepository extends BaseRepository {
       )
       .all(userId)
       .map(toProject);
+  }
+
+  /**
+   * FR11 US11-1: the project half of the command palette search.
+   * @param {{ userId: number, text: string, limit: number }} criteria
+   * @returns {{ id: number, name: string }[]} at most `limit` projects userId belongs to whose
+   *          name contains text (case-insensitive, % and _ literal), in name order
+   * modifies: nothing
+   */
+  searchByName({ userId, text, limit }) {
+    return this.db
+      .prepare(
+        `SELECT p.id, p.name FROM projects p
+         JOIN project_members pm ON pm.project_id = p.id
+         WHERE pm.user_id = ? AND p.name LIKE ? ESCAPE '\\'
+         ORDER BY p.name, p.id
+         LIMIT ?`,
+      )
+      .all(userId, likePattern(text), limit)
+      .map((row) => ({ id: row.id, name: row.name }));
   }
 }
 
