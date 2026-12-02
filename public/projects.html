@@ -6,30 +6,83 @@
     <title>Projects – TaskFlow</title>
     <script src="js/theme.js"></script>
     <link rel="stylesheet" href="css/app.css" />
-    <!-- remove when this page is migrated to DESIGN.md -->
-    <link rel="stylesheet" href="css/legacy.css" />
     <script src="vendor/basecoat.min.js" defer></script>
   </head>
   <body>
     <header id="app-header"></header>
-    <main class="container">
-      <h1>Projects</h1>
-      <p id="projects-error" class="form-error" role="alert"></p>
-      <ul id="project-list"></ul>
+    <!-- FR10 (US10-2 AC3): my projects as rows with members, progress and open tasks, from
+         GET /api/projects. "New project" opens a dialog (POST /api/projects). -->
+    <main class="mx-auto max-w-6xl px-4 py-8 md:px-6" data-breadcrumb="Projects">
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p class="eyebrow">Workspace</p>
+          <h1 class="mt-1 text-2xl font-semibold">Projects</h1>
+        </div>
+        <button type="button" class="btn" data-size="sm" id="new-project">
+          <svg class="lucide" aria-hidden="true"><use href="vendor/lucide.svg#plus" /></svg>
+          New project
+        </button>
+      </div>
 
-      <form id="new-project-form">
-        <h2>New project</h2>
-        <label for="project-name">Name</label>
-        <input id="project-name" name="name" required />
-        <label for="project-description">Description</label>
-        <textarea id="project-description" name="description"></textarea>
-        <button type="submit">Create project</button>
-        <p id="new-project-message" class="form-error" role="alert"></p>
-      </form>
+      <section class="mt-8" aria-labelledby="project-list-title">
+        <h2 id="project-list-title" class="sr-only">My projects</h2>
+        <!-- Loading, empty, error and success states all render inside this card -->
+        <div
+          id="project-list"
+          class="overflow-hidden rounded-lg border bg-card"
+          aria-live="polite"
+        ></div>
+      </section>
+
+      <dialog id="new-project-dialog" class="dialog" aria-labelledby="new-project-title">
+        <div>
+          <header>
+            <h2 id="new-project-title">New project</h2>
+            <p>You become its manager and can add members afterwards.</p>
+          </header>
+          <form id="new-project-form" class="grid gap-4">
+            <section class="grid gap-4">
+              <div class="field">
+                <label for="new-project-name">Name</label>
+                <input id="new-project-name" name="name" class="input" maxlength="100" required />
+              </div>
+              <div class="field">
+                <label for="new-project-description">Description</label>
+                <textarea
+                  id="new-project-description"
+                  name="description"
+                  class="textarea"
+                  rows="3"
+                  maxlength="1000"
+                ></textarea>
+              </div>
+              <p
+                id="new-project-message"
+                class="text-sm text-destructive empty:hidden"
+                role="alert"
+              ></p>
+            </section>
+            <footer>
+              <button
+                type="button"
+                class="btn"
+                data-variant="outline"
+                data-size="sm"
+                id="new-project-cancel"
+              >
+                Cancel
+              </button>
+              <button type="submit" class="btn" data-size="sm">Create project</button>
+            </footer>
+          </form>
+        </div>
+      </dialog>
     </main>
+    <ol id="toaster" class="toaster" aria-live="polite"></ol>
     <script src="js/api.js"></script>
     <script src="js/ui.js"></script>
     <script src="js/layout.js"></script>
+    <script src="js/projectProgress.js"></script>
     <script src="js/projects.js"></script>
   </body>
 </html>

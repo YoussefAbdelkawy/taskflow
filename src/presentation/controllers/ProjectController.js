@@ -1,6 +1,6 @@
 const CREATED = 201;
 
-/** HTTP in, JSON out for project creation and membership. */
+/** HTTP in, JSON out for projects, their membership and their overview (FR4, FR10). */
 class ProjectController {
   constructor({ projectService }) {
     this.projectService = projectService;
@@ -27,6 +27,30 @@ class ProjectController {
       req.user,
     );
     res.status(CREATED).json(member);
+  };
+
+  // FR10 US10-1: only the name and description in the body are used
+  update = (req, res) => {
+    const { name, description } = req.body ?? {};
+    const project = this.projectService.updateProject(
+      { projectId: Number(req.params.id), changes: { name, description } },
+      req.user,
+    );
+    res.json(project);
+  };
+
+  // FR10 US10-1: 200 with how many open tasks were unassigned, so the page can say so
+  removeMember = (req, res) => {
+    const removal = this.projectService.removeMember(
+      { projectId: Number(req.params.id), userId: Number(req.params.userId) },
+      req.user,
+    );
+    res.json(removal);
+  };
+
+  // FR10 US10-2
+  getOverview = (req, res) => {
+    res.json(this.projectService.getOverview(Number(req.params.id), req.user));
   };
 }
 

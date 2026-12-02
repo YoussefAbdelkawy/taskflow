@@ -2,18 +2,19 @@
 
 One section per pattern: the problem, the pattern, where it is in the code, why it beats the obvious alternative, and how to extend it. Milestone 3 asks for at least two patterns, implemented and justified; each member explains the pattern of their own FR in the discussion.
 
-| Pattern                               | FR            | Owner                | Where                                      |
-| ------------------------------------- | ------------- | -------------------- | ------------------------------------------ |
-| Repository                            | all           | team (Fady explains) | `src/data-access/repositories/`            |
-| Dependency injection                  | all           | team                 | `src/container.js`                         |
-| Observer                              | FR1, FR2, FR3 | team                 | `src/business/events/EventPublisher.js`    |
-| Strategy (recurrence)                 | FR2           | Youssef              | `src/business/rules/recurrence/`           |
-| Builder (reports)                     | FR7           | Youssef              | `src/business/reports/ReportBuilder.js`    |
-| Strategy (export formats)             | FR7           | Youssef              | `src/business/reports/exporters/`          |
-| Command                               | FR8           | Nazmy                | `public/js/board/commands.js`              |
-| Observer subscriber `ActivityService` | FR9           | Ali                  | `src/business/services/ActivityService.js` |
-| Facade                                | FR11          | Mostafa              | `SearchService` (to do)                    |
-| Factory Method                        | FR12          | Tony                 | `NotificationFactory` (to do)              |
+| Pattern                               | FR            | Owner                | Where                                                        |
+| ------------------------------------- | ------------- | -------------------- | ------------------------------------------------------------ |
+| Repository                            | all           | team (Fady explains) | `src/data-access/repositories/`                              |
+| Dependency injection                  | all           | team                 | `src/container.js`                                           |
+| Observer                              | FR1, FR2, FR3 | team                 | `src/business/events/EventPublisher.js`                      |
+| Strategy (recurrence)                 | FR2           | Youssef              | `src/business/rules/recurrence/`                             |
+| Builder (reports)                     | FR7           | Youssef              | `src/business/reports/ReportBuilder.js`                      |
+| Strategy (export formats)             | FR7           | Youssef              | `src/business/reports/exporters/`                            |
+| Command                               | FR8           | Nazmy                | `public/js/board/commands.js`                                |
+| Observer subscriber `ActivityService` | FR9           | Ali                  | `src/business/services/ActivityService.js`                   |
+| Repository + Dependency injection     | FR10          | Fady                 | `ProjectRepository`, `CommentRepository`, `src/container.js` |
+| Facade                                | FR11          | Mostafa              | `SearchService` (to do)                                      |
+| Factory Method                        | FR12          | Tony                 | `NotificationFactory` (to do)                                |
 
 ---
 
@@ -39,7 +40,7 @@ One section per pattern: the problem, the pattern, where it is in the code, why 
 - **Pattern:** `TaskService` publishes events to `EventPublisher` (the subject); `RecurrenceService` and `NotificationService` subscribe as observers.
 - **Where:** `src/business/events/EventPublisher.js`, `TaskObserver.js` (the interface); subscriptions in `src/container.js:123`.
 - **Why not direct calls:** every new reaction would change `TaskService` (breaks open/closed), and one failing reaction could stop the task update. `EventPublisher.publish` isolates observers.
-- **Extend:** write a class with `onTaskEvent(event)` and subscribe it in `container.js`. `ActivityService` (FR9) records task and dependency changes without coupling that persistence to the services.
+- **Extend:** write a class with `onTaskEvent(event)` and subscribe it in `container.js`. Ali's `ActivityService` (FR9) is the next one.
 
 ## Strategy: recurrence (FR2)
 
@@ -90,6 +91,22 @@ One section per pattern: the problem, the pattern, where it is in the code, why 
 - **Where:** `src/business/services/ActivityService.js`, `src/data-access/repositories/TaskActivityRepository.js`, and the subscriptions in `src/container.js`. `GET /api/projects/:id/activity` and `GET /api/tasks/:id/activity` return member-only pages of 20 newest entries; task deletion preserves its project-feed entry with a null task reference.
 - **Why not write activity inside each service:** that would make activity storage part of the task/dependency transaction and could prevent the requested change when an observer write fails.
 - **Extend:** add a supported event and its summary formatter to `ActivityService`; keep writes on the observer path so the originating action stays independent.
+
+## Repository + Dependency injection (FR10, Fady)
+
+- **Problem:** FR10 adds rules that sit right next to data: "only a manager may rename the project or remove a member", "the last manager cannot be removed" (409), "a removed member's open tasks are unassigned in the same transaction" (NFR10), "progress = Done ÷ all, 0 % for an empty project" and "only the author may edit or delete a comment". If the services ran SQL themselves, every one of those rules would need a real database to test, and the decision tables (actor role × target role × last manager; who edits × comment exists) would be slow, hard to set up and easy to get wrong.
+- **Pattern:** a **Repository** hides how data is stored behind methods named after what the service needs, and **dependency injection** hands each service its repositories through the constructor instead of letting it build them.
+  - `ProjectService` asks `ProjectRepository` questions in plain words: `findMemberRole`, `countManagers`, `findTaskCounts`, `findMemberSummaries`, and for a removal `runInTransaction(() => { unassignOpenTasks(…); removeMember(…); })`. It never sees a `SELECT` or a `BEGIN`.
+  - `CommentService.edit` / `delete` use `CommentRepository.findById`, `update` and `delete`, which follow the `BaseRepository` contract.
+  - The service keeps the rules: the order of the checks (404 → 403 → 400 → 404 → 409), the length limits, and the progress formula (`src/business/rules/projectProgress.js`, a pure function). The repository only stores, counts and loads.
+- **Where:**
+  - `src/data-access/repositories/ProjectRepository.js` — `removeMember`, `countManagers`, `unassignOpenTasks`, `runInTransaction` (BEGIN / COMMIT, ROLLBACK and rethrow on error), `findTaskCounts`, `findMemberSummaries`.
+  - `src/data-access/repositories/CommentRepository.js` — `findById`, `update` (content + `edited_at`), `delete`.
+  - `src/business/services/ProjectService.js` — `updateProject`, `removeMember`, `getOverview`, `listMyProjects`; `src/business/services/CommentService.js` — `edit`, `delete`.
+  - `src/container.js` — the one place that builds `new ProjectRepository(db)` and passes it to `new ProjectService({ projectRepository, … })` and to `AuthorizationService`. Every repository shares one connection, which is why a transaction opened by `ProjectRepository` also covers the task update.
+  - Swapping in fakes: `tests/unit/helpers/inMemoryProjectRepositoryWithTasks.js` implements the same methods over arrays. `tests/unit/business/ProjectService.fr10.test.js` and `CommentService.fr10.test.js` build the services with it, `InMemoryRepository` and the real `AuthorizationService`, so the 10-row removal decision table runs in milliseconds without SQLite. The SQL versions are proven separately in `tests/integration/repositories/ProjectRepository.fr10.test.js` (including a rollback test) and end to end in `tests/integration/projectManagement.test.js`.
+- **Why it beats the alternative:** with SQL inside the service, `ProjectService` would depend on SQLite, the ESLint layer rule would fail, every unit test would need a database, and the rollback could only be tested by breaking the real database. With `new ProjectRepository()` inside the service (no injection), the tests could not hand it the in-memory version at all. Here the same service code runs against SQLite in production and against arrays in the unit tests; the atomicity is tested once, at the repository, by making the second write throw and checking the first was undone.
+- **Extend:** a new project rule (for example "archive a project") is one service method plus, if it needs new data, one repository method and its in-memory twin; `container.js` already passes the repository in. Moving to another database means writing a new `ProjectRepository` with the same method names and changing one line in `container.js`; no service or test of the rules changes.
 
 ## Facade (FR11, Mostafa)
 
