@@ -111,10 +111,21 @@ const api = (() => {
     };
   }
 
+  // FR11 US11-2: one page of a list; the server puts the number of matches on all pages in the
+  // X-Total-Count header (the body stays a plain array, as before)
+  async function getPage(url) {
+    const response = await send('GET', url);
+    if (!response.ok) throw await failWith(response);
+    const items = (await readBody(response)) ?? [];
+    const header = response.headers.get('X-Total-Count');
+    return { items, total: header === null ? items.length : Number(header) };
+  }
+
   return {
     ApiError,
     request,
     download,
+    getPage,
     setToken,
     clearToken,
     get: (url) => request('GET', url),

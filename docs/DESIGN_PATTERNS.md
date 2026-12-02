@@ -13,7 +13,7 @@ One section per pattern: the problem, the pattern, where it is in the code, why 
 | Command                               | FR8           | Nazmy                | `public/js/board/commands.js`                                |
 | Observer subscriber `ActivityService` | FR9           | Ali                  | `src/business/services/ActivityService.js`                   |
 | Repository + Dependency injection     | FR10          | Fady                 | `ProjectRepository`, `CommentRepository`, `src/container.js` |
-| Facade                                | FR11          | Mostafa              | `SearchService` (to do)                                      |
+| Facade                                | FR11          | Mostafa              | `src/business/services/SearchService.js`                     |
 | Factory Method                        | FR12          | Tony                 | `NotificationFactory` (to do)                                |
 
 ---
@@ -110,7 +110,17 @@ One section per pattern: the problem, the pattern, where it is in the code, why 
 
 ## Facade (FR11, Mostafa)
 
-To do.
+- **Problem:** the command palette (Ctrl/Cmd K, US11-1) needs "my tasks and projects whose title contains this text". Answering that takes two repositories (tasks and projects), a membership rule (only projects I belong to, AC1), a length rule on the text (1–100 characters after trimming), a limit (8 per group, AC2), and LIKE escaping so that `%` and `_` mean themselves. If the controller or the page did all of that, every caller would have to know about both repositories, and the rules would be copied wherever search is used.
+- **Pattern:** a **Facade** gives a complicated subsystem one simple entry point. `SearchService.search(user, text)` is that entry point: it checks the text, asks `TaskRepository.searchByTitle` and `ProjectRepository.searchByName` with the logged-in user's id and the limit, and returns one shape, `{ query, tasks, projects }`.
+- **Where:**
+  - `src/business/services/SearchService.js`: the facade (one public method).
+  - `src/business/rules/searchText.js`: the search text rule, shared with `TaskService.getTasks` so the palette and the My tasks search box accept exactly the same text.
+  - `src/data-access/repositories/TaskRepository.js` (`searchByTitle`), `ProjectRepository.js` (`searchByName`) and `sqlHelpers.js` (`likePattern`): the subsystem. The membership check is a `JOIN project_members` in the SQL, so an item you cannot access is never even loaded.
+  - `src/presentation/controllers/SearchController.js`: one line, `searchService.search(req.user, req.query.q)`. It never learns that two repositories exist.
+  - `src/container.js`: builds `SearchService` with both repositories; `public/js/palette.js` calls the one endpoint, `GET /api/search?q=`.
+  - Tests: `tests/unit/business/SearchService.test.js` replaces both repositories with recording fakes and checks what the facade asks them (user id from the login, limit 8, trimmed text) and which text it refuses (equivalence partitioning + boundary values: missing, empty, spaces, 1, 100, 101 characters, not text). The SQL behind it is tested in `tests/integration/repositories/search.fr11.test.js`, the endpoint in `tests/integration/search.test.js`, and NFR11 (under 300 ms over 500 tasks) in `tests/integration/searchPerformance.test.js`.
+- **Why it beats the alternative:** without the facade, `SearchController` would need both repositories, which breaks the layer rule (ESLint fails when a controller `require`s the data layer), or `TaskService` and `ProjectService` would each grow half of a search and the controller would have to merge them. Either way the 8-item limit, the trimming and the access rule would live in more than one place. With the facade the controller and the page see one method and one JSON shape, the unit tests replace the whole subsystem with two small fakes, and changing how search works (for example SQLite full-text search) touches only the facade and the repositories.
+- **Extend:** a new group in the palette (for example comments) is one repository method with the same `{ userId, text, limit }` criteria, one constructor argument and one more line in `search`. The controller, the route and the page's request stay the same; only `palette.js` gets a new group label.
 
 ## Factory Method (FR12, Tony)
 

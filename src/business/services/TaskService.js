@@ -7,6 +7,8 @@ const {
 const { TaskStatus, Priority } = require('../../domain/enums');
 const EventNames = require('../events/eventNames');
 const { sortByDueDate, SortOrder } = require('../rules/taskSorting');
+const { normalizeSearchText } = require('../rules/searchText');
+const { paginate } = require('../rules/pagination');
 
 // Due dates are stored as text YYYY-MM-DD (team contract)
 const DUE_DATE_FORMAT = /^\d{4}-\d{2}-\d{2}$/;
@@ -240,17 +242,19 @@ class TaskService {
 
   /**
    * FR5 (sequence diagram): filter in the repository query, then sort here.
-   * @param {{ priority?: string, status?: string }} filter - each one optional
+   * @param {{ priority?: string, status?: string, q?: string }} filter - each one optional;
+   *        q (FR11 US11-2) keeps titles that contain it, ignoring case
    * @param {'asc' | 'desc'} [sortOrder='asc'] - by due date: earliest or latest first
    * @param {{ id: number }} user - the logged-in user (req.user)
    * @returns {object[]} user's own tasks that match the filter, sorted by due date;
    *          an empty array when nothing matches (US5-3)
    * requires: user is logged in
-   * effects: returns only tasks assigned to user, never anyone else's; throws
-   *          ValidationError if priority, status or sortOrder is given but not a valid value
+   * effects: returns only tasks assigned to user, never anyone else's; an empty or blank q
+   *          means no search. Throws ValidationError if priority, status or sortOrder is given
+   *          but not a valid value, or q breaks the search text rule (FR11)
    * modifies: nothing
    */
-  getTasks({ priority, status }, sortOrder = SortOrder.ASC, user) {
+  getTasks({ priority, status, q }, sortOrder = SortOrder.ASC, user) {
     // Imperative: check each optional value with a guard clause before touching the database
     if (priority !== undefined && !isPriority(priority)) {
       throw new ValidationError('Priority must be LOW, MEDIUM or HIGH');
@@ -259,10 +263,40 @@ class TaskService {
       throw new ValidationError('Status must be TO_DO, IN_PROGRESS or DONE');
     }
     if (!isSortOrder(sortOrder)) throw new ValidationError('Sort must be asc or desc');
+    const titleContains = normalizeSearchText(q) || undefined;
 
     // The assignee always comes from the login, so a user can only ever see their own tasks
-    const tasks = this.taskRepository.findTasks({ assigneeId: user.id, priority, status });
+    const tasks = this.taskRepository.findTasks({
+      assigneeId: user.id,
+      priority,
+      status,
+      titleContains,
+    });
     return sortByDueDate(tasks, sortOrder);
+  }
+
+  /**
+   * FR11 US11-2: one page of My tasks, for the table with pagination.
+   * @param {{ priority?: string, status?: string, q?: string, sort?: 'asc' | 'desc',
+   *           page?: number, pageSize?: number }} query - each one optional
+   * @param {{ id: number }} user - the logged-in user (req.user)
+   * @returns {{ tasks: object[], total: number, page: number, pageSize: number }} the tasks of
+   *          the page (empty past the last page) and how many match in all
+   * requires: user is logged in
+   * effects: filters, searches and sorts exactly like getTasks, then cuts the page (page 1 and
+   *          20 per page by default). Throws ValidationError for anything getTasks rejects, or
+   *          if page is not a whole number ≥ 1 or pageSize is not 1..100
+   * modifies: nothing
+   */
+  getTaskPage({ priority, status, q, sort, page, pageSize }, user) {
+    const sorted = this.getTasks({ priority, status, q }, sort, user);
+    const result = paginate(sorted, { page, pageSize });
+    return {
+      tasks: result.items,
+      total: result.total,
+      page: result.page,
+      pageSize: result.pageSize,
+    };
   }
 
   /**
