@@ -32,6 +32,7 @@ describe('CommentRepository', () => {
       userId: member.id,
       content: 'Started on this',
       createdAt: '2026-11-05T09:00:00.000Z',
+      editedAt: null, // FR10 US10-3: set only when the author edits it
       name: 'Sara',
     });
   });
