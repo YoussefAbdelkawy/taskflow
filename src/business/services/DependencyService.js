@@ -5,6 +5,7 @@ const {
   ConflictError,
 } = require('../errors/AppError');
 const { TaskStatus } = require('../../domain/enums');
+const EventNames = require('../events/eventNames');
 
 /**
  * FR6: managers add "task B depends on task A" edges.
@@ -17,10 +18,16 @@ class DependencyService {
    * @param {object} deps.taskDependencyRepository
    * @param {import('./AuthorizationService')} deps.authorizationService
    */
-  constructor({ taskRepository, taskDependencyRepository, authorizationService }) {
+  constructor({
+    taskRepository,
+    taskDependencyRepository,
+    authorizationService,
+    eventPublisher = null,
+  }) {
     this.taskRepository = taskRepository;
     this.taskDependencyRepository = taskDependencyRepository;
     this.authorizationService = authorizationService;
+    this.eventPublisher = eventPublisher;
   }
 
   /**
@@ -51,13 +58,20 @@ class DependencyService {
     if (alreadyLinked) {
       throw new ConflictError('Dependency already exists');
     }
-    return this.taskDependencyRepository.runInTransaction(() => {
+    const dependency = this.taskDependencyRepository.runInTransaction(() => {
       // The cycle check and the insert run as one unit (NFR Data integrity).
       if (this.#wouldCreateCycle(taskId, dependsOnId)) {
         throw new ConflictError('Circular dependency');
       }
       return this.taskDependencyRepository.add({ taskId, dependsOnId });
     });
+    this.#publishDependencyEvent({
+      type: EventNames.DEPENDENCY_ADDED,
+      task,
+      dependency: prerequisite,
+      actorId: user.id,
+    });
+    return dependency;
   }
 
   /**
@@ -95,6 +109,64 @@ class DependencyService {
     };
   }
 
+  /**
+   * @param {{ taskId: number, user: { id: number } }} query
+   * @returns {{ id: number, title: string, status: string }[]} eligible prerequisites
+   * requires: user is a manager of the task's project
+   * effects: returns same-project tasks excluding existing links and any choice that closes a cycle
+   * modifies: nothing
+   */
+  listCandidates(taskId, user) {
+    const task = this.#findTask(taskId);
+    if (!this.authorizationService.isManager(user.id, task.projectId)) {
+      throw new ForbiddenError('Only a project manager can manage dependencies');
+    }
+
+    const existing = new Set(
+      this.taskDependencyRepository.findPrerequisites(taskId).map(({ id }) => id),
+    );
+    return this.taskRepository
+      .findByProject(task.projectId)
+      .filter(
+        (candidate) =>
+          candidate.id !== taskId &&
+          !existing.has(candidate.id) &&
+          !this.#wouldCreateCycle(taskId, candidate.id),
+      )
+      .map(({ id, title, status }) => ({ id, title, status }));
+  }
+
+  /**
+   * @param {{ taskId: number, dependsOnId: number, user: { id: number } }} input
+   * @returns {{ taskId: number, dependsOnId: number }}
+   * requires: user is a manager and both tasks belong to the same project
+   * effects: removes the dependency; throws NotFoundError if either task or the link is missing
+   * modifies: task_dependencies and publishes DEPENDENCY_REMOVED
+   */
+  removeDependency({ taskId, dependsOnId, user }) {
+    const task = this.#findTask(taskId);
+    if (!this.authorizationService.isManager(user.id, task.projectId)) {
+      throw new ForbiddenError('Only a project manager can remove dependencies');
+    }
+    if (taskId === dependsOnId) {
+      throw new ValidationError('A task cannot depend on itself');
+    }
+    const prerequisite = this.#findTask(dependsOnId);
+    if (prerequisite.projectId !== task.projectId) {
+      throw new ValidationError('Both tasks must belong to the same project');
+    }
+    if (!this.taskDependencyRepository.remove({ taskId, dependsOnId })) {
+      throw new NotFoundError('Dependency not found');
+    }
+    this.#publishDependencyEvent({
+      type: EventNames.DEPENDENCY_REMOVED,
+      task,
+      dependency: prerequisite,
+      actorId: user.id,
+    });
+    return { taskId, dependsOnId };
+  }
+
   #findTask(taskId) {
     const task = this.taskRepository.findById(taskId);
     if (!task) throw new NotFoundError(`Task ${taskId} not found`);
@@ -115,6 +187,16 @@ class DependencyService {
       pending.push(...prerequisites.map((task) => task.id));
     }
     return false;
+  }
+
+  #publishDependencyEvent({ type, task, dependency, actorId }) {
+    this.eventPublisher?.publish({
+      type,
+      task,
+      dependency,
+      actorId,
+      occurredAt: new Date().toISOString(),
+    });
   }
 }
 

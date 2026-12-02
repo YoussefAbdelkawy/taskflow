@@ -28,11 +28,16 @@ const completedEvent = () => ({
 });
 
 describe('eventNames', () => {
-  it('lists the three task events, frozen', () => {
+  it('lists the task and dependency events, frozen', () => {
     expect(EventNames).toEqual({
+      TASK_CREATED: 'TASK_CREATED',
       TASK_ASSIGNED: 'TASK_ASSIGNED',
       TASK_STATUS_CHANGED: 'TASK_STATUS_CHANGED',
       TASK_COMPLETED: 'TASK_COMPLETED',
+      TASK_UPDATED: 'TASK_UPDATED',
+      TASK_DELETED: 'TASK_DELETED',
+      DEPENDENCY_ADDED: 'DEPENDENCY_ADDED',
+      DEPENDENCY_REMOVED: 'DEPENDENCY_REMOVED',
     });
     expect(Object.isFrozen(EventNames)).toBe(true);
   });

@@ -143,6 +143,24 @@ describe('public/js/board/commands.js', () => {
       ]);
     });
 
+    it('US8-1 an older toast cannot undo a newer move', async () => {
+      const first = move('TO_DO', 'IN_PROGRESS', 1);
+      const second = move('TO_DO', 'DONE', 2);
+      await history.run(first);
+      await history.run(second);
+
+      await expect(history.undo(first)).resolves.toBe(false);
+      expect(api.calls).toHaveLength(2);
+      expect(history.canUndo()).toBe(true);
+
+      await history.undo(second);
+      await history.undo(first);
+      expect(api.calls.slice(2).map((call) => call.url)).toEqual([
+        '/tasks/2/status',
+        '/tasks/1/status',
+      ]);
+    });
+
     it('US8-1 AC2 a refused move is not remembered, so Undo has nothing to undo', async () => {
       api.failNext = blocked();
 

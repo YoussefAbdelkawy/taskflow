@@ -172,9 +172,17 @@ const kanban = (() => {
       announce(`${task.title} could not be moved: ${error.message}`);
     }
 
-    async function undoLastMove() {
+    async function undoMove(command) {
       try {
-        await history.undo();
+        const undone = await history.undo(command);
+        if (!undone) {
+          ui.toast({
+            category: 'info',
+            title: 'Undo the latest move first',
+            description: 'Moves must be undone in reverse order.',
+          });
+          return;
+        }
         announce('Last move undone');
       } catch (error) {
         ui.toast({ category: 'error', title: 'Could not undo', description: error.message });
@@ -192,7 +200,7 @@ const kanban = (() => {
           category: 'success',
           title: `Moved to ${label(to)}`,
           description: task.title,
-          action: { label: 'Undo', onClick: undoLastMove },
+          action: { label: 'Undo', onClick: () => undoMove(command) },
         });
       } catch (error) {
         await showMoveError(error, task);
