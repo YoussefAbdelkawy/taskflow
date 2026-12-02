@@ -198,6 +198,36 @@ const schemas = {
     type: 'object',
     properties: { taskId: { type: 'integer' }, dependsOnId: { type: 'integer' } },
   },
+  DependencyCandidate: {
+    type: 'object',
+    properties: {
+      id: { type: 'integer' },
+      title: { type: 'string' },
+      status: { type: 'string', enum: values(TaskStatus) },
+    },
+  },
+  ActivityEntry: {
+    type: 'object',
+    properties: {
+      id: { type: 'integer' },
+      projectId: { type: 'integer' },
+      taskId: { type: 'integer', nullable: true },
+      actorId: { type: 'integer', nullable: true },
+      actorName: { type: 'string' },
+      summary: { type: 'string' },
+      occurredAt: { type: 'string', format: 'date-time' },
+    },
+  },
+  ActivityPage: {
+    type: 'object',
+    properties: {
+      items: { type: 'array', items: ref('ActivityEntry') },
+      page: { type: 'integer', minimum: 1 },
+      pageSize: { type: 'integer', example: 20 },
+      hasPrevious: { type: 'boolean' },
+      hasNext: { type: 'boolean' },
+    },
+  },
   Comment: {
     type: 'object',
     properties: {
@@ -761,6 +791,76 @@ const paths = {
       parameters: [taskId],
       responses: {
         200: reply('Dependencies', ref('Dependencies')),
+        401: notLoggedIn,
+        403: notAllowed,
+        404: notFound,
+      },
+    },
+  },
+  '/api/tasks/{id}/dependencies/candidates': {
+    get: {
+      tags: ['Dependencies (FR9)'],
+      summary: 'Same-project tasks that can be added without creating a cycle (manager only)',
+      parameters: [taskId],
+      responses: {
+        200: reply('Eligible prerequisites', list('DependencyCandidate')),
+        401: notLoggedIn,
+        403: notAllowed,
+        404: notFound,
+      },
+    },
+  },
+  '/api/tasks/{id}/dependencies/{dependsOnId}': {
+    delete: {
+      tags: ['Dependencies (FR9)'],
+      summary: 'Remove a prerequisite (manager only)',
+      parameters: [taskId, idParam('dependsOnId', 'Prerequisite task id')],
+      responses: {
+        204: { description: 'Dependency removed (no body)' },
+        400: invalid,
+        401: notLoggedIn,
+        403: notAllowed,
+        404: notFound,
+      },
+    },
+  },
+  '/api/projects/{id}/activity': {
+    get: {
+      tags: ['Activity (FR9)'],
+      summary: 'Project activity, newest first (members only; 20 entries per page)',
+      parameters: [
+        idParam('id', 'Project id'),
+        {
+          name: 'page',
+          in: 'query',
+          required: false,
+          schema: { type: 'integer', minimum: 1, default: 1 },
+        },
+      ],
+      responses: {
+        200: reply('Activity page', ref('ActivityPage')),
+        400: invalid,
+        401: notLoggedIn,
+        403: notMemberOrNoProject,
+      },
+    },
+  },
+  '/api/tasks/{id}/activity': {
+    get: {
+      tags: ['Activity (FR9)'],
+      summary: 'Task activity, newest first (project members only; 20 entries per page)',
+      parameters: [
+        taskId,
+        {
+          name: 'page',
+          in: 'query',
+          required: false,
+          schema: { type: 'integer', minimum: 1, default: 1 },
+        },
+      ],
+      responses: {
+        200: reply('Activity page', ref('ActivityPage')),
+        400: invalid,
         401: notLoggedIn,
         403: notAllowed,
         404: notFound,

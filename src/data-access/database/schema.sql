@@ -86,3 +86,18 @@ CREATE TABLE IF NOT EXISTS task_dependencies (
   PRIMARY KEY (task_id, depends_on_id),
   CHECK (task_id <> depends_on_id)
 );
+
+CREATE TABLE IF NOT EXISTS task_activities (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  task_id INTEGER REFERENCES tasks(id) ON DELETE SET NULL,
+  actor_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  actor_name TEXT NOT NULL,
+  summary TEXT NOT NULL,
+  occurred_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_task_activities_project_time
+  ON task_activities(project_id, occurred_at DESC, id DESC);
+CREATE INDEX IF NOT EXISTS idx_task_activities_task_time
+  ON task_activities(task_id, occurred_at DESC, id DESC);

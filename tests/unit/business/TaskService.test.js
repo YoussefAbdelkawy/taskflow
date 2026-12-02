@@ -126,6 +126,12 @@ describe('TaskService', () => {
 
       expect(eventPublisher.events).toEqual([
         {
+          type: EventNames.TASK_CREATED,
+          task,
+          actorId: mona.id,
+          occurredAt: expect.any(String),
+        },
+        {
           type: EventNames.TASK_ASSIGNED,
           task,
           actorId: mona.id,
@@ -308,6 +314,7 @@ describe('TaskService', () => {
           type: EventNames.TASK_STATUS_CHANGED,
           task: updated,
           actorId: karim.id,
+          oldStatus: TaskStatus.TO_DO,
           occurredAt: expect.any(String),
         },
       ]);
@@ -320,7 +327,11 @@ describe('TaskService', () => {
         EventNames.TASK_STATUS_CHANGED,
         EventNames.TASK_COMPLETED,
       ]);
-      expect(eventPublisher.events[1]).toMatchObject({ task: done, actorId: karim.id });
+      expect(eventPublisher.events[1]).toMatchObject({
+        task: done,
+        actorId: karim.id,
+        oldStatus: TaskStatus.TO_DO,
+      });
     });
 
     describe('with a dependencyService (FR6, turn 3)', () => {
@@ -685,14 +696,17 @@ describe('TaskService', () => {
       const updated = update({ assigneeId: omar.id });
 
       expect(updated.assigneeId).toBe(omar.id);
-      expect(eventPublisher.events).toEqual([
-        {
-          type: EventNames.TASK_ASSIGNED,
-          task: updated,
-          actorId: mona.id,
-          occurredAt: expect.any(String),
-        },
+      expect(eventPublisher.events.map((event) => event.type)).toEqual([
+        EventNames.TASK_UPDATED,
+        EventNames.TASK_ASSIGNED,
       ]);
+      expect(eventPublisher.events[0]).toMatchObject({
+        task: updated,
+        previousTask: task,
+        changes: { assigneeId: omar.id },
+        actorId: mona.id,
+      });
+      expect(eventPublisher.events[1]).toMatchObject({ task: updated, actorId: mona.id });
     });
 
     it.each([
@@ -701,7 +715,9 @@ describe('TaskService', () => {
     ])('US8-2 no TASK_ASSIGNED when %s', (_case, changes) => {
       update(changes);
 
-      expect(eventPublisher.events).toEqual([]);
+      expect(eventPublisher.events.map((event) => event.type)).not.toContain(
+        EventNames.TASK_ASSIGNED,
+      );
     });
 
     it('US8-2 an assignee outside the project → 400, nothing saved', () => {

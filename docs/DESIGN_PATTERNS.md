@@ -11,7 +11,7 @@ One section per pattern: the problem, the pattern, where it is in the code, why 
 | Builder (reports)                     | FR7           | Youssef              | `src/business/reports/ReportBuilder.js`                      |
 | Strategy (export formats)             | FR7           | Youssef              | `src/business/reports/exporters/`                            |
 | Command                               | FR8           | Nazmy                | `public/js/board/commands.js`                                |
-| Observer subscriber `ActivityService` | FR9           | Ali                  | to do                                                        |
+| Observer subscriber `ActivityService` | FR9           | Ali                  | `src/business/services/ActivityService.js`                   |
 | Repository + Dependency injection     | FR10          | Fady                 | `ProjectRepository`, `CommentRepository`, `src/container.js` |
 | Facade                                | FR11          | Mostafa              | `SearchService` (to do)                                      |
 | Factory Method                        | FR12          | Tony                 | `NotificationFactory` (to do)                                |
@@ -86,7 +86,11 @@ One section per pattern: the problem, the pattern, where it is in the code, why 
 
 ## Observer subscriber `ActivityService` (FR9, Ali)
 
-To do.
+- **Problem:** members need a durable record of project and task changes, but task and dependency actions must still succeed if activity storage is unavailable (NFR9).
+- **Pattern:** `ActivityService` observes task and dependency events through `EventPublisher`, formats them into activity entries, and stores them through `TaskActivityRepository`. Observer failures are logged and isolated by `EventPublisher`.
+- **Where:** `src/business/services/ActivityService.js`, `src/data-access/repositories/TaskActivityRepository.js`, and the subscriptions in `src/container.js`. `GET /api/projects/:id/activity` and `GET /api/tasks/:id/activity` return member-only pages of 20 newest entries; task deletion preserves its project-feed entry with a null task reference.
+- **Why not write activity inside each service:** that would make activity storage part of the task/dependency transaction and could prevent the requested change when an observer write fails.
+- **Extend:** add a supported event and its summary formatter to `ActivityService`; keep writes on the observer path so the originating action stays independent.
 
 ## Repository + Dependency injection (FR10, Fady)
 

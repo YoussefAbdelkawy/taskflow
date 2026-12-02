@@ -54,6 +54,10 @@ class InMemoryDependencyRepository {
     });
   }
 
+  findByProject(projectId) {
+    return this.taskRepository.findAll().filter((task) => task.projectId === projectId);
+  }
+
   runInTransaction(work) {
     return work();
   }
@@ -266,6 +270,46 @@ describe('DependencyService (FR6)', () => {
 
     it('NFR Security: a non-member cannot see the dependencies', () => {
       expect(() => service.getDependencies(b.id, hany)).toThrow(ForbiddenError);
+    });
+  });
+
+  describe('listCandidates and removeDependency (FR9)', () => {
+    it('US9-2 returns only same-project choices that do not create a cycle', () => {
+      service.addDependency({ taskId: b.id, dependsOnId: a.id, user: mona });
+      const otherProject = createTask({ projectId: OTHER_PROJECT_ID, title: 'Other project' });
+
+      expect(service.listCandidates(a.id, mona)).toEqual([
+        { id: c.id, title: 'C', status: 'TO_DO' },
+      ]);
+      expect(service.listCandidates(a.id, mona)).not.toContainEqual(
+        expect.objectContaining({ id: b.id }),
+      );
+      expect(service.listCandidates(a.id, mona)).not.toContainEqual(
+        expect.objectContaining({ id: otherProject.id }),
+      );
+    });
+
+    it('US9-2 only a manager can list candidates or remove a dependency', () => {
+      service.addDependency({ taskId: b.id, dependsOnId: a.id, user: mona });
+
+      expect(() => service.listCandidates(b.id, karim)).toThrow(ForbiddenError);
+      expect(() =>
+        service.removeDependency({ taskId: b.id, dependsOnId: a.id, user: karim }),
+      ).toThrow(ForbiddenError);
+      expect(dependencyRepository.findPrerequisites(b.id)).toHaveLength(1);
+    });
+
+    it('US9-2 removes an existing link and reports a missing link', () => {
+      service.addDependency({ taskId: b.id, dependsOnId: a.id, user: mona });
+
+      expect(service.removeDependency({ taskId: b.id, dependsOnId: a.id, user: mona })).toEqual({
+        taskId: b.id,
+        dependsOnId: a.id,
+      });
+      expect(dependencyRepository.findPrerequisites(b.id)).toEqual([]);
+      expect(() =>
+        service.removeDependency({ taskId: b.id, dependsOnId: a.id, user: mona }),
+      ).toThrow(NotFoundError);
     });
   });
 });
