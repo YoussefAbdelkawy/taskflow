@@ -54,6 +54,15 @@ describe('NFR11 search over 500 tasks', () => {
     expect(elapsed).toBeLessThan(LIMIT_MS);
   });
 
+  it('NFR11 GET /api/tasks?q= (My tasks search, one page) over 500 tasks answers in under 300 ms', async () => {
+    const { response, elapsed } = await timedGet('/api/tasks?q=report&sort=desc&page=2');
+
+    expect(response.status).toBe(200);
+    expect(response.body).toHaveLength(20);
+    expect(Number(response.headers['x-total-count'])).toBe(TASK_COUNT / 2);
+    expect(elapsed).toBeLessThan(LIMIT_MS);
+  });
+
   it('NFR11 a search that matches nothing still scans all 500 tasks in under 300 ms', async () => {
     const { response, elapsed } = await timedGet('/api/search?q=nothing-matches-this');
 

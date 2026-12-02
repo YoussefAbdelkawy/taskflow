@@ -93,6 +93,39 @@ describe('FR11 search queries (TaskRepository.searchByTitle, ProjectRepository.s
     });
   });
 
+  describe('TaskRepository.findTasks with titleContains (US11-2)', () => {
+    const findMine = (filter) =>
+      titles(tasks.findTasks({ assigneeId: karim.id, ...filter })).sort();
+
+    beforeEach(() => {
+      addTask('Design the HOME page', website.id, { assigneeId: karim.id, priority: 'HIGH' });
+      addTask('Homepage photos', website.id, { assigneeId: karim.id, priority: 'LOW' });
+      addTask('100% done checklist', website.id, { assigneeId: karim.id });
+      addTask('Home page (not mine)', website.id, { assigneeId: null });
+    });
+
+    it('US11-2 AC1 keeps only my tasks whose title contains the text, ignoring case', () => {
+      expect(findMine({ titleContains: 'hOmE' })).toEqual([
+        'Design the HOME page',
+        'Homepage photos',
+      ]);
+    });
+
+    it('US11-2 combines the title with the FR5 filters', () => {
+      expect(findMine({ titleContains: 'home', priority: 'HIGH' })).toEqual([
+        'Design the HOME page',
+      ]);
+    });
+
+    it('US11-2 "%" in the text is matched literally', () => {
+      expect(findMine({ titleContains: '%' })).toEqual(['100% done checklist']);
+    });
+
+    it('US11-2 without titleContains behaves exactly as before (FR5)', () => {
+      expect(findMine({})).toHaveLength(3);
+    });
+  });
+
   describe('ProjectRepository.searchByName', () => {
     it('US11-1 returns matching projects with id and name, ignoring case', () => {
       expect(searchProjects(karim, 'WEB')).toEqual([{ id: website.id, name: 'Website' }]);
