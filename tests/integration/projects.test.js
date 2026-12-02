@@ -49,7 +49,21 @@ describe('projects API (Fady turn)', () => {
         .set('Authorization', auth.karim);
 
       expect(list.status).toBe(200);
-      expect(list.body).toEqual([website]);
+      // FR10 US10-2 AC3: each listed project also carries its progress and members
+      expect(list.body).toEqual([
+        {
+          ...website,
+          taskCount: 0,
+          doneCount: 0,
+          openTaskCount: 0,
+          progress: 0,
+          members: [
+            { id: team.mona.id, name: 'Mona', role: 'MANAGER', openTaskCount: 0 },
+            { id: team.karim.id, name: 'Karim', role: 'MEMBER', openTaskCount: 0 },
+            { id: team.omar.id, name: 'Omar', role: 'MEMBER', openTaskCount: 0 },
+          ],
+        },
+      ]);
       expect(project.status).toBe(200);
       expect(project.body).toEqual(website);
     });
