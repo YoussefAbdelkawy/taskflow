@@ -52,6 +52,18 @@
     {
       "key": "taskC",
       "value": ""
+    },
+    {
+      "key": "overviewProgress",
+      "value": ""
+    },
+    {
+      "key": "monaId",
+      "value": ""
+    },
+    {
+      "key": "commentId",
+      "value": ""
     }
   ],
   "event": [
@@ -2750,6 +2762,754 @@
                   "pm.test(\"status is 404\", () => pm.response.to.have.status(404));",
                   "pm.test(\"not found\", () => pm.expect(pm.response.json().error).to.include(\"not found\"));"
                 ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "12. FR10 Project management and comments",
+      "item": [
+        {
+          "name": "US10-1 Mona renames the project and edits its description",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{monaToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "projects", "{{projectId}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"  Postman Demo (renamed) \",\n  \"description\": \"Milestone 3 check\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"name and description saved, trimmed\", () => { const body = pm.response.json(); pm.expect(body.name).to.eql(\"Postman Demo (renamed)\"); pm.expect(body.description).to.eql(\"Milestone 3 check\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "US10-1 A blank name",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{monaToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "projects", "{{projectId}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"   \"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"error message is \\\"Project name is required\\\"\", () => { pm.expect(pm.response.json().error).to.eql(\"Project name is required\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "US10-1 A 101-character name",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{monaToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "projects", "{{projectId}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"error message is \\\"Project name must be at most 100 characters\\\"\", () => { pm.expect(pm.response.json().error).to.eql(\"Project name must be at most 100 characters\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "US10-1 A member cannot rename the project",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{karimToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "projects", "{{projectId}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Hijacked\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"error message is \\\"Only a project manager can change the project\\\"\", () => { pm.expect(pm.response.json().error).to.eql(\"Only a project manager can change the project\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "US10-1 Rename a project that does not exist",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{monaToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/999999",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "projects", "999999"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Nowhere\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"error message is \\\"Project 999999 not found\\\"\", () => { pm.expect(pm.response.json().error).to.eql(\"Project 999999 not found\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "US10-2 Overview as a member: progress, open tasks, roles",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{karimToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}/overview",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "projects", "{{projectId}}", "overview"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "const overview = pm.response.json();",
+                  "pm.collectionVariables.set(\"overviewProgress\", overview.progress);",
+                  "pm.collectionVariables.set(\"monaId\", overview.members.find((m) => m.role === \"MANAGER\").id);",
+                  "pm.test(\"progress = Done ÷ all, open = all − Done\", () => { const expected = overview.taskCount === 0 ? 0 : Math.round((overview.doneCount / overview.taskCount) * 100); pm.expect(overview.progress).to.eql(expected); pm.expect(overview.openTaskCount).to.eql(overview.taskCount - overview.doneCount); });",
+                  "pm.test(\"members come with their role and no email\", () => { const karim = overview.members.find((m) => m.name === \"Karim\"); pm.expect(karim.role).to.eql(\"MEMBER\"); pm.expect(overview.members[0]).to.have.all.keys(\"id\", \"name\", \"role\", \"openTaskCount\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "US10-2 An outsider cannot see the overview",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{hanyToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}/overview",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "projects", "{{projectId}}", "overview"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"error message is \\\"Only project members can view this project\\\"\", () => { pm.expect(pm.response.json().error).to.eql(\"Only project members can view this project\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "US10-2 The projects list shows the same progress",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{karimToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "projects"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"same progress as the overview\", () => { const listed = pm.response.json().find((p) => p.id === pm.collectionVariables.get(\"projectId\")); pm.expect(listed.progress).to.eql(pm.collectionVariables.get(\"overviewProgress\")); pm.expect(listed.members).to.be.an(\"array\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "US10-3 Karim comments on task B",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{karimToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks/{{taskB}}/comments",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tasks", "{{taskB}}", "comments"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"First draft is up\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"commentId\", pm.response.json().id);",
+                  "pm.test(\"not edited yet\", () => pm.expect(pm.response.json().editedAt).to.eql(null));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "US10-3 Karim edits his comment",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{karimToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/comments/{{commentId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "comments", "{{commentId}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Second draft is up\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"new text saved and editedAt set\", () => { const body = pm.response.json(); pm.expect(body.content).to.eql(\"Second draft is up\"); pm.expect(body.editedAt).to.be.a(\"string\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "US10-3 An empty edit",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{karimToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/comments/{{commentId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "comments", "{{commentId}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"   \"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"error message is \\\"Comment cannot be empty\\\"\", () => { pm.expect(pm.response.json().error).to.eql(\"Comment cannot be empty\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "US10-3 The manager cannot edit Karim's comment",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{monaToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/comments/{{commentId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "comments", "{{commentId}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Not mine\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"error message is \\\"You can only edit your own comments\\\"\", () => { pm.expect(pm.response.json().error).to.eql(\"You can only edit your own comments\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "US10-3 Edit a comment that does not exist",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{karimToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/comments/999999",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "comments", "999999"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Anything\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"error message is \\\"Comment 999999 not found\\\"\", () => { pm.expect(pm.response.json().error).to.eql(\"Comment 999999 not found\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "US10-3 The manager cannot delete Karim's comment",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{monaToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/comments/{{commentId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "comments", "{{commentId}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"error message is \\\"You can only delete your own comments\\\"\", () => { pm.expect(pm.response.json().error).to.eql(\"You can only delete your own comments\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "US10-3 Karim deletes his comment",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{karimToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/comments/{{commentId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "comments", "{{commentId}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"status is 204\", () => pm.response.to.have.status(204));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "US10-3 The comment is gone",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{karimToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks/{{taskB}}/comments",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tasks", "{{taskB}}", "comments"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"not in the thread any more\", () => { const ids = pm.response.json().map((c) => c.id); pm.expect(ids).to.not.include(pm.collectionVariables.get(\"commentId\")); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "US10-1 The last manager cannot be removed",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{monaToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}/members/{{monaId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "projects", "{{projectId}}", "members", "{{monaId}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"error message is \\\"A project needs at least one manager. Make someone else a manager first\\\"\", () => { pm.expect(pm.response.json().error).to.eql(\"A project needs at least one manager. Make someone else a manager first\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "US10-1 A member cannot remove members",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{karimToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}/members/{{karimId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "projects", "{{projectId}}", "members", "{{karimId}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"error message is \\\"Only a project manager can remove members\\\"\", () => { pm.expect(pm.response.json().error).to.eql(\"Only a project manager can remove members\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "US10-1 A user id that is not a number",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{monaToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}/members/abc",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "projects", "{{projectId}}", "members", "abc"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"error message is \\\"User id must be a positive whole number\\\"\", () => { pm.expect(pm.response.json().error).to.eql(\"User id must be a positive whole number\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "US10-1 Mona removes Karim",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{monaToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}/members/{{karimId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "projects", "{{projectId}}", "members", "{{karimId}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"says how many open tasks were unassigned\", () => { const body = pm.response.json(); pm.expect(body.userId).to.eql(pm.collectionVariables.get(\"karimId\")); pm.expect(body.unassignedTaskCount).to.be.at.least(1); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "US10-1 Karim's open tasks are unassigned; Done ones keep him",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{monaToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}/tasks",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "projects", "{{projectId}}", "tasks"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"only Done tasks are still assigned to Karim\", () => { const karimId = pm.collectionVariables.get(\"karimId\"); const his = pm.response.json().filter((t) => t.assigneeId === karimId); pm.expect(his.every((t) => t.status === \"DONE\")).to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "US10-1 Removing Karim again",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{monaToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}/members/{{karimId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "projects", "{{projectId}}", "members", "{{karimId}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"status is 404\", () => pm.response.to.have.status(404));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "US10-1 Karim can no longer open the project",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{karimToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "projects", "{{projectId}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"status is 403\", () => pm.response.to.have.status(403));"]
               }
             }
           ]

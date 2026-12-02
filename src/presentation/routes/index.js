@@ -25,6 +25,12 @@ function createRoutes({ controllers, authenticate }) {
   router.get('/projects', controllers.project.listMine);
   router.get('/projects/:id', controllers.project.getById);
   router.post('/projects/:id/members', controllers.project.addMember);
+  // FR10 (Fady): project management, overview and comment editing
+  router.patch('/projects/:id', controllers.project.update); // US10-1
+  router.delete('/projects/:id/members/:userId', controllers.project.removeMember); // US10-1
+  router.get('/projects/:id/overview', controllers.project.getOverview); // US10-2
+  router.patch('/comments/:id', controllers.comment.edit); // US10-3
+  router.delete('/comments/:id', controllers.comment.remove); // US10-3
 
   // FR2: recurring tasks
   router.get('/tasks/:id/recurrence', controllers.recurrence.get);
