@@ -2,7 +2,7 @@
 // keyboard moves (NFR8), the "New task" dialog and the tabs.
 const { test, expect, loginAs, resetDb, PASSWORD } = require('./fixtures');
 
-test.beforeAll(resetDb);
+test.beforeEach(resetDb);
 
 // Tall enough for the whole board: if Playwright had to scroll in the middle of a drag, the
 // drag would start on whatever card is under the old mouse position instead of the right one.
@@ -52,6 +52,28 @@ test.describe('FR8 Kanban board', () => {
     await expect(card(page, 'To do', 'Write the weekly report')).toBeVisible();
     await page.reload();
     await expect(card(page, 'To do', 'Write the weekly report')).toBeVisible();
+  });
+
+  test('US8-1 an older Undo toast cannot reverse a newer card move', async ({ page }) => {
+    await openBoard(page, 'mona');
+    const firstToast = page.locator('#toaster > li').filter({ hasText: 'Design the home page' });
+    const secondToast = page
+      .locator('#toaster > li')
+      .filter({ hasText: 'Review the sprint plan with the team' });
+
+    await card(page, 'To do', 'Design the home page').dragTo(column(page, 'In progress'));
+    await expect(firstToast).toBeVisible();
+    await card(page, 'To do', 'Review the sprint plan with the team').dragTo(column(page, 'Done'));
+    await expect(secondToast).toBeVisible();
+
+    await firstToast.getByRole('button', { name: 'Undo' }).dispatchEvent('click');
+    await expect(card(page, 'In progress', 'Design the home page')).toBeVisible();
+    await expect(card(page, 'Done', 'Review the sprint plan with the team')).toBeVisible();
+    await expect(page.getByText('Undo the latest move first')).toBeVisible();
+
+    await secondToast.getByRole('button', { name: 'Undo' }).dispatchEvent('click');
+    await expect(card(page, 'To do', 'Review the sprint plan with the team')).toBeVisible();
+    await expect(card(page, 'In progress', 'Design the home page')).toBeVisible();
   });
 
   test('US8-1 AC1 a member who is not the assignee cannot move the card; it snaps back', async ({

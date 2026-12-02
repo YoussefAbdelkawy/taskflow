@@ -26,6 +26,10 @@ class InMemoryProjectRepository extends InMemoryRepository {
 }
 
 class InMemoryTaskRepository extends InMemoryRepository {
+  findByProject(projectId) {
+    return this.findAll().filter((task) => task.projectId === projectId);
+  }
+
   findLatestByRecurrence(recurrenceId) {
     const instances = this.findAll().filter((task) => task.recurrenceId === recurrenceId);
     instances.sort((a, b) => b.dueDate.localeCompare(a.dueDate));
