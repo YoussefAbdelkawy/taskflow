@@ -1423,6 +1423,127 @@
       ]
     },
     {
+      "name": "FR9 Activity and dependency management",
+      "description": "Dependency candidates exclude cycles; managers can remove a link and members can read the resulting activity.",
+      "item": [
+        {
+          "name": "List eligible prerequisites (manager)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{monaToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks/{{taskA}}/dependencies/candidates",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tasks", "{{taskA}}", "dependencies", "candidates"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"cycle-forming task is excluded\", () => { const body = pm.response.json(); pm.expect(body).to.be.an(\"array\"); pm.expect(body.some((task) => task.id === Number(pm.collectionVariables.get(\"taskB\")))).to.eql(false); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Remove B's prerequisite A (manager)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{monaToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks/{{taskB}}/dependencies/{{taskA}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tasks", "{{taskB}}", "dependencies", "{{taskA}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"status is 204\", () => pm.response.to.have.status(204));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Project activity is newest first",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{karimToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}/activity?page=1",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "projects", "{{projectId}}", "activity"],
+              "query": [{ "key": "page", "value": "1" }]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"newest entry records the dependency removal\", () => { const body = pm.response.json(); pm.expect(body.items[0].summary).to.include(\"Removed\"); pm.expect(body.items[0].actorName).to.eql(\"Mona\"); pm.expect(body.items[0].occurredAt).to.be.a(\"string\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Task activity includes the dependency removal",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{karimToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks/{{taskB}}/activity?page=1",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tasks", "{{taskB}}", "activity"],
+              "query": [{ "key": "page", "value": "1" }]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"newest task entry records the dependency removal\", () => { const body = pm.response.json(); pm.expect(body.items[0].summary).to.include(\"Removed\"); pm.expect(body.items[0].taskId).to.eql(Number(pm.collectionVariables.get(\"taskB\"))); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "5. FR3 Notifications",
       "description": "Karim was notified when the two tasks were assigned. Only the owner can mark a notification as read.",
       "item": [
