@@ -148,8 +148,11 @@ const myTasks = (() => {
     const row = ui.el(
       'tr',
       { className: 'cursor-pointer' },
-      ui.el('td', { className: 'font-mono text-xs text-muted-foreground', text: `TF-${task.id}` }),
-      ui.el('td', {}, link),
+      ui.el('td', {
+        className: 'hidden font-mono text-xs text-muted-foreground sm:table-cell',
+        text: `TF-${task.id}`,
+      }),
+      ui.el('td', { className: 'whitespace-normal' }, link), // long titles wrap on a phone
       ui.el('td', {
         className: 'hidden text-muted-foreground md:table-cell',
         text: projectNames.get(task.projectId) ?? '—',
@@ -161,8 +164,13 @@ const myTasks = (() => {
         ui.el(
           'span',
           { className: 'inline-flex items-center gap-2' },
-          ui.statusDot(task.status),
-          ui.STATUS[task.status]?.label ?? task.status,
+          ui.statusDot(task.status), // its aria-label names the status on every screen size
+          // On a phone only the dot is shown, so the Due column still fits
+          ui.el('span', {
+            className: 'hidden sm:inline',
+            text: ui.STATUS[task.status]?.label ?? task.status,
+            attrs: { 'aria-hidden': 'true' },
+          }),
         ),
       ),
       ui.el('td', {
