@@ -75,19 +75,27 @@ class TaskRepository extends BaseRepository {
   /**
    * FR5: one SQL query that adds a WHERE condition only for the filters that were given.
    * Column names come from COLUMNS (our code); every value goes through a ? placeholder.
-   * @param {{ assigneeId?: number, priority?: string, status?: string }} filter
+   * FR11: titleContains adds "title contains the text" (case-insensitive, % and _ literal).
+   * @param {{ assigneeId?: number, priority?: string, status?: string,
+   *           titleContains?: string }} filter
    * @returns {object[]} the matching tasks, in id order (the service sorts them)
    */
-  findTasks({ assigneeId, priority, status }) {
+  findTasks({ assigneeId, priority, status, titleContains }) {
     // Declarative: keep the filters that have a value, then turn each into "column = ?"
     const given = Object.entries({ assigneeId, priority, status }).filter(
       ([, value]) => value !== undefined,
     );
-    const where = given.map(([field]) => `${COLUMNS[field]} = ?`).join(' AND ');
+    const conditions = given.map(([field]) => `${COLUMNS[field]} = ?`);
+    const values = given.map(([, value]) => value);
+    if (titleContains !== undefined) {
+      conditions.push("title LIKE ? ESCAPE '\\'");
+      values.push(likePattern(titleContains));
+    }
+    const where = conditions.join(' AND ');
     const sql = `SELECT * FROM tasks${where ? ` WHERE ${where}` : ''} ORDER BY id`;
     return this.db
       .prepare(sql)
-      .all(...given.map(([, value]) => value))
+      .all(...values)
       .map(toTask);
   }
 
