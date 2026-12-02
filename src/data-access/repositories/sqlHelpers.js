@@ -63,4 +63,18 @@ function deleteRow(db, { table, id }) {
   return db.prepare(`DELETE FROM ${table} WHERE id = ?`).run(id).changes > 0;
 }
 
-module.exports = { toRow, insertRow, updateRow, deleteRow };
+// LIKE treats % and _ as wildcards; the escape character itself must be escaped too
+const LIKE_SPECIAL_CHARACTERS = /[\\%_]/g;
+const LIKE_ESCAPE = '\\';
+
+/**
+ * FR11: a "contains" pattern for `column LIKE ? ESCAPE '\'`.
+ * @param {string} text - what the user typed
+ * @returns {string} %text% with \, % and _ escaped, so they match only themselves
+ * modifies: nothing
+ */
+function likePattern(text) {
+  return `%${text.replace(LIKE_SPECIAL_CHARACTERS, (character) => LIKE_ESCAPE + character)}%`;
+}
+
+module.exports = { toRow, insertRow, updateRow, deleteRow, likePattern };
