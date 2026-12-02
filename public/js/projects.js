@@ -1,98 +1,108 @@
-/* global api, layout */
+/* global api, layout, ui, projectProgress */
+// FR10 projects page: one row per project I belong to (name, description, members, progress,
+// open tasks; US10-2 AC3) and the "New project" dialog. Four states: loading skeleton, empty,
+// error with "Try again", and the list.
 (() => {
   const list = document.getElementById('project-list');
-  const pageError = document.getElementById('projects-error');
-  const createForm = document.getElementById('new-project-form');
-  const createMessage = document.getElementById('new-project-message');
+  const newButton = document.getElementById('new-project');
+  const dialog = document.getElementById('new-project-dialog');
+  const form = document.getElementById('new-project-form');
+  const message = document.getElementById('new-project-message');
 
-  const element = (tag, { className, text, href, type, value } = {}) => {
-    const node = document.createElement(tag);
-    if (className) node.className = className;
-    if (text) node.textContent = text;
-    if (href) node.href = href;
-    if (type) node.type = type;
-    if (value) node.value = value;
-    return node;
-  };
+  function projectRow(project) {
+    const link = ui.el(
+      'a',
+      {
+        className:
+          'flex flex-col gap-3 px-4 py-3 hover:bg-muted/50 focus-visible:bg-muted/50 sm:flex-row sm:items-center sm:gap-6',
+        attrs: { href: `project.html?id=${encodeURIComponent(project.id)}` },
+      },
+      ui.el(
+        'div',
+        { className: 'min-w-0 flex-1' },
+        ui.el('p', { className: 'truncate font-medium', text: project.name }), // text, never HTML
+        ui.el('p', {
+          className: 'truncate text-xs text-muted-foreground',
+          text: project.description || 'No description',
+        }),
+      ),
+      projectProgress.avatars(project.members),
+      ui.el(
+        'div',
+        { className: 'w-full sm:w-40' },
+        ui.el(
+          'div',
+          { className: 'flex justify-between text-xs text-muted-foreground' },
+          ui.el('span', { text: projectProgress.openTasks(project.openTaskCount) }),
+          ui.el('span', { className: 'tabular-nums', text: `${project.progress}%` }),
+        ),
+        projectProgress.bar(project, 'mt-1.5'),
+      ),
+    );
+    // The link's accessible name is the project name, not every text inside the row
+    link.setAttribute('aria-label', project.name);
+    return ui.el('li', {}, link);
+  }
 
-  function memberForm(project) {
-    const form = document.createElement('form');
-    const heading = element('h3', { text: 'Add a member' });
-    const emailLabel = element('label', { text: 'Member email' });
-    const email = element('input', { type: 'email' });
-    email.required = true;
-    email.autocomplete = 'email';
-    emailLabel.append(email);
-
-    const roleLabel = element('label', { text: 'Role' });
-    const role = element('select');
-    role.append(new Option('Member', 'MEMBER'), new Option('Manager', 'MANAGER'));
-    roleLabel.append(role);
-
-    const submit = element('button', { text: 'Add member', type: 'submit' });
-    const message = element('p', { className: 'form-error' });
-    message.setAttribute('role', 'status');
-    form.append(heading, emailLabel, roleLabel, submit, message);
-    form.addEventListener('submit', async (event) => {
-      event.preventDefault();
-      message.textContent = '';
-      try {
-        const member = await api.post(`/projects/${project.id}/members`, {
-          email: email.value.trim(),
-          role: role.value,
-        });
-        message.textContent = `Added ${member.name} as ${member.role.toLowerCase()}.`;
-        form.reset();
-      } catch (error) {
-        message.textContent = error.message;
-      }
+  function showEmpty() {
+    const action = ui.el('button', {
+      className: 'btn',
+      text: 'New project',
+      attrs: { type: 'button', 'data-size': 'sm' },
     });
-    return form;
-  }
-
-  function projectCard(project) {
-    const item = document.createElement('li');
-    const card = document.createElement('article');
-    const link = element('a', {
-      text: project.name,
-      href: `project.html?id=${encodeURIComponent(project.id)}`,
+    action.addEventListener('click', openDialog);
+    ui.empty(list, {
+      icon: 'folder-kanban',
+      title: 'No projects yet',
+      body: 'Create a project, then add your team from its Settings tab.',
+      action,
     });
-    const title = element('h2');
-    title.append(link);
-    const description = element('p', { text: project.description || 'No description' });
-    const startDate = element('p', { text: `Started ${project.startDate}` });
-    card.append(title, description, startDate, memberForm(project));
-    item.append(card);
-    return item;
   }
 
-  async function showProjects() {
-    const projects = await api.get('/projects');
-    if (!projects.length) {
-      list.textContent = 'No projects yet';
-      return;
-    }
-    // Declarative: render one project card for each project returned by the API.
-    list.replaceChildren(...projects.map(projectCard));
-  }
-
-  createForm.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    createMessage.textContent = '';
-    const { name, description } = createForm.elements;
+  async function load() {
+    ui.skeletonRows(list); // 1. loading
     try {
-      await api.post('/projects', {
-        name: name.value.trim(),
-        description: description.value.trim(),
-      });
-      createForm.reset();
-      await showProjects();
+      await layout.userReady;
+      const projects = await api.get('/projects');
+      if (projects.length === 0) {
+        showEmpty(); // 2. empty
+        return;
+      }
+      list.removeAttribute('aria-busy');
+      // Declarative: one row per project returned by the API (3. success)
+      list.replaceChildren(ui.el('ul', { className: 'divide-y' }, ...projects.map(projectRow)));
     } catch (error) {
-      createMessage.textContent = error.message;
+      ui.errorState(list, error, load); // 4. error: the server's message + "Try again"
+    }
+  }
+
+  function openDialog() {
+    form.reset();
+    message.textContent = '';
+    dialog.showModal();
+    form.elements.name.focus();
+  }
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    message.textContent = '';
+    const { name, description } = form.elements;
+    try {
+      // The server trims and validates (1–100 characters); its message is shown as it is
+      const project = await api.post('/projects', {
+        name: name.value,
+        description: description.value,
+      });
+      dialog.close();
+      ui.toast({ category: 'success', title: 'Project created', description: project.name });
+      await load();
+    } catch (error) {
+      message.textContent = error.message;
     }
   });
 
-  layout.userReady.then(showProjects).catch((error) => {
-    pageError.textContent = error.message;
-  });
+  newButton.addEventListener('click', openDialog);
+  document.getElementById('new-project-cancel').addEventListener('click', () => dialog.close());
+
+  load();
 })();
