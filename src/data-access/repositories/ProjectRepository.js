@@ -1,5 +1,6 @@
 const BaseRepository = require('./BaseRepository');
 const { toRow, insertRow, updateRow, deleteRow } = require('./sqlHelpers');
+const { Role, TaskStatus } = require('../../domain/enums');
 
 const TABLE = 'projects';
 const COLUMNS = Object.freeze({
@@ -86,6 +87,116 @@ class ProjectRepository extends BaseRepository {
       .prepare('SELECT project_role FROM project_members WHERE project_id = ? AND user_id = ?')
       .get(projectId, userId);
     return row ? row.project_role : null;
+  }
+
+  /**
+   * FR10 US10-1
+   * @param {{ projectId: number, userId: number }} membership
+   * @returns {boolean} true if the membership existed
+   * modifies: project_members
+   */
+  removeMember({ projectId, userId }) {
+    return (
+      this.db
+        .prepare('DELETE FROM project_members WHERE project_id = ? AND user_id = ?')
+        .run(projectId, userId).changes > 0
+    );
+  }
+
+  /**
+   * FR10 US10-1 AC3
+   * @param {number} projectId
+   * @returns {number} how many MANAGER members the project has
+   */
+  countManagers(projectId) {
+    return this.db
+      .prepare(
+        'SELECT COUNT(*) AS count FROM project_members WHERE project_id = ? AND project_role = ?',
+      )
+      .get(projectId, Role.MANAGER).count;
+  }
+
+  /**
+   * FR10 US10-1 AC2: part of removing a member, so it lives with the membership queries.
+   * @param {{ projectId: number, userId: number }} membership
+   * @returns {number} how many tasks were unassigned
+   * effects: sets assignee_id to NULL on this user's tasks in this project that are not DONE
+   * modifies: tasks
+   */
+  unassignOpenTasks({ projectId, userId }) {
+    return Number(
+      this.db
+        .prepare(
+          `UPDATE tasks SET assignee_id = NULL
+           WHERE project_id = ? AND assignee_id = ? AND status <> ?`,
+        )
+        .run(projectId, userId, TaskStatus.DONE).changes,
+    );
+  }
+
+  /**
+   * FR10 NFR10: every repository built on the same connection writes inside this transaction.
+   * @param {() => any} work
+   * @returns {any} whatever `work` returns
+   * requires: work runs synchronously and does not start its own transaction
+   * effects: runs work inside BEGIN/COMMIT; rolls back every write and rethrows on error
+   * modifies: the database transaction state
+   */
+  runInTransaction(work) {
+    this.db.exec('BEGIN');
+    try {
+      const result = work();
+      this.db.exec('COMMIT');
+      return result;
+    } catch (error) {
+      this.db.exec('ROLLBACK');
+      throw error;
+    }
+  }
+
+  /**
+   * FR10 US10-2 AC1
+   * @param {number} projectId
+   * @returns {{ taskCount: number, doneCount: number }} all tasks and the DONE ones
+   */
+  findTaskCounts(projectId) {
+    // Declarative: one aggregate query instead of loading every task and counting in JS
+    const row = this.db
+      .prepare(
+        `SELECT COUNT(*) AS task_count,
+                COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) AS done_count
+         FROM tasks WHERE project_id = ?`,
+      )
+      .get(TaskStatus.DONE, projectId);
+    return { taskCount: row.task_count, doneCount: row.done_count };
+  }
+
+  /**
+   * FR10 US10-2 AC2
+   * @param {number} projectId
+   * @returns {{ userId: number, name: string, role: string, openTaskCount: number }[]}
+   *          every member, ordered by user id, with how many of this project's tasks that are
+   *          not DONE are assigned to them
+   */
+  findMemberSummaries(projectId) {
+    return this.db
+      .prepare(
+        `SELECT pm.user_id, u.name, pm.project_role, COUNT(t.id) AS open_task_count
+         FROM project_members pm
+         JOIN users u ON u.id = pm.user_id
+         LEFT JOIN tasks t
+           ON t.project_id = pm.project_id AND t.assignee_id = pm.user_id AND t.status <> ?
+         WHERE pm.project_id = ?
+         GROUP BY pm.user_id
+         ORDER BY u.id`,
+      )
+      .all(TaskStatus.DONE, projectId)
+      .map((row) => ({
+        userId: row.user_id,
+        name: row.name,
+        role: row.project_role,
+        openTaskCount: row.open_task_count,
+      }));
   }
 
   /**
