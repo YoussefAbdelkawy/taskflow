@@ -1,6 +1,8 @@
 /** HTTP in, JSON out for FR1. Ids from the URL and body become numbers; the rules live in TaskService. */
 const CREATED = 201;
 const NO_CONTENT = 204;
+// FR11 US11-2: how many tasks match, whatever page was asked for
+const TOTAL_COUNT_HEADER = 'X-Total-Count';
 
 class TaskController {
   constructor({ taskService }) {
@@ -68,17 +70,26 @@ class TaskController {
   };
 
   // FR5: GET /api/tasks?priority=HIGH&status=TO_DO&sort=asc (all optional).
-  // An empty value (the page's "All" option) means "no filter"; the service checks the rest.
+  // FR11 US11-2 adds q, page and pageSize. An empty value (the page's "All" option, a cleared
+  // search box) means "not given"; the service checks the rest. The body stays an array of
+  // tasks, as in FR5, and the number of matching tasks goes in the X-Total-Count header.
   filterTasks = (req, res) => {
-    const { priority, status, sort } = req.query;
+    const { priority, status, sort, q, page, pageSize } = req.query;
     const optional = (value) => (value === '' ? undefined : value);
-    res.json(
-      this.taskService.getTasks(
-        { priority: optional(priority), status: optional(status) },
-        optional(sort),
-        req.user,
-      ),
+    // "abc" becomes NaN, which the service rejects with 400
+    const optionalNumber = (value) => (optional(value) === undefined ? undefined : Number(value));
+    const result = this.taskService.getTaskPage(
+      {
+        priority: optional(priority),
+        status: optional(status),
+        q,
+        sort: optional(sort),
+        page: optionalNumber(page),
+        pageSize: optionalNumber(pageSize),
+      },
+      req.user,
     );
+    res.set(TOTAL_COUNT_HEADER, String(result.total)).json(result.tasks);
   };
 
   getHistory = (req, res) => {
