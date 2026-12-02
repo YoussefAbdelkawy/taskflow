@@ -32,7 +32,7 @@ async function openSettings(page, who) {
 async function openTask(page, who, id) {
   await loginAs(page, who);
   await page.goto(`/task.html?id=${id}`);
-  await expect(page.getByRole('heading', { name: 'Comments' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Comments', exact: true })).toBeVisible();
 }
 
 test.describe('FR10 projects and comments', () => {
@@ -108,7 +108,8 @@ test.describe('FR10 projects and comments', () => {
     await dialog.getByRole('button', { name: 'Create project' }).click();
 
     await expect(dialog.getByRole('alert')).toHaveText('Project name is required');
-    await expect(dialog).toBeVisible();
+    // Basecoat styles the <dialog> box itself, so check that it is still open by its button
+    await expect(dialog.getByRole('button', { name: 'Create project' })).toBeVisible();
   });
 
   test('US10-3 Ctrl+Enter sends a comment; the author edits it and "edited" is shown', async ({
