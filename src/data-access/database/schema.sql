@@ -64,7 +64,10 @@ CREATE TABLE IF NOT EXISTS comments (
   task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
   user_id INTEGER NOT NULL REFERENCES users(id),
   content TEXT NOT NULL,
-  created_at TEXT NOT NULL
+  created_at TEXT NOT NULL,
+  -- FR10 US10-3: set when the author edits the comment (NULL = never edited).
+  -- connection.js adds it to databases created before Milestone 3.
+  edited_at TEXT
 );
 
 CREATE TABLE IF NOT EXISTS notifications (

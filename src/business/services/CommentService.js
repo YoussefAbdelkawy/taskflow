@@ -1,5 +1,23 @@
 const { ForbiddenError, NotFoundError, ValidationError } = require('../errors/AppError');
 
+// FR10 US10-3 AC3: the longest comment that adding and editing accept (after trimming)
+const MAX_COMMENT_LENGTH = 2000;
+
+/**
+ * @param {unknown} content
+ * effects: throws ValidationError if content is not text, is empty after trimming, or is
+ *          longer than MAX_COMMENT_LENGTH after trimming
+ */
+function checkContent(content) {
+  // Imperative: one guard clause per rule, stop at the first problem
+  if (typeof content !== 'string' || !content.trim()) {
+    throw new ValidationError('Comment cannot be empty');
+  }
+  if (content.trim().length > MAX_COMMENT_LENGTH) {
+    throw new ValidationError(`Comment must be at most ${MAX_COMMENT_LENGTH} characters`);
+  }
+}
+
 class CommentService {
   constructor({ commentRepository, taskRepository, authorizationService }) {
     this.commentRepository = commentRepository;
@@ -10,15 +28,14 @@ class CommentService {
   /**
    * @param {{ taskId: number, content: string, user: { id: number } }} input
    * @returns {object} the saved comment
-   * requires: user is logged in, comment content is non-empty after trimming, and user is a project member
+   * requires: user is logged in, comment content is 1–2000 characters after trimming, and user
+   *           is a project member
    * effects: saves a comment with an ISO timestamp or throws an application error
    * modifies: comments
    */
   addComment({ taskId, content, user }) {
     // Imperative: validate and authorize before writing a comment.
-    if (typeof content !== 'string' || !content.trim()) {
-      throw new ValidationError('Comment cannot be empty');
-    }
+    checkContent(content);
     const task = this.#findTask(taskId);
     this.#requireMember(user.id, task.projectId);
 
@@ -43,6 +60,54 @@ class CommentService {
     this.#requireMember(user.id, task.projectId);
     // Declarative: the repository query returns the task's comments in creation order.
     return this.commentRepository.findByTask(taskId);
+  }
+
+  /**
+   * FR10 US10-3
+   * @param {{ commentId: number, content: string, user: { id: number } }} input
+   * @returns {object} the updated comment, with editedAt set to now
+   * requires: user is logged in
+   * effects: saves the trimmed content and the time of the edit. Throws, in this order:
+   *          NotFoundError if the comment does not exist; ForbiddenError if user is no longer a
+   *          member of the task's project or is not the author; ValidationError if the content
+   *          is empty or longer than 2000 characters after trimming
+   * modifies: the comment
+   */
+  edit({ commentId, content, user }) {
+    // Imperative: guard clauses in a fixed order (404, 403, 400), then save
+    this.#findOwnComment(commentId, user, 'You can only edit your own comments');
+    checkContent(content);
+
+    return this.commentRepository.update(commentId, {
+      content: content.trim(),
+      editedAt: new Date().toISOString(),
+    });
+  }
+
+  /**
+   * FR10 US10-3
+   * @param {{ commentId: number, user: { id: number } }} input
+   * @returns {void}
+   * requires: user is logged in
+   * effects: deletes the comment. Throws, in this order: NotFoundError if it does not exist;
+   *          ForbiddenError if user is no longer a member of the task's project or is not the
+   *          author
+   * modifies: comments
+   */
+  delete({ commentId, user }) {
+    this.#findOwnComment(commentId, user, 'You can only delete your own comments');
+    this.commentRepository.delete(commentId);
+  }
+
+  // NFR10: the comment must exist (404), the user must still be in its project (403) and must
+  // be its author (403). Managers do not get to change other people's words.
+  #findOwnComment(commentId, user, notAuthorMessage) {
+    const comment = this.commentRepository.findById(commentId);
+    if (!comment) throw new NotFoundError(`Comment ${commentId} not found`);
+    const task = this.#findTask(comment.taskId);
+    this.#requireMember(user.id, task.projectId);
+    if (comment.userId !== user.id) throw new ForbiddenError(notAuthorMessage);
+    return comment;
   }
 
   #findTask(taskId) {
