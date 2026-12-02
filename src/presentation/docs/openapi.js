@@ -83,6 +83,50 @@ const schemas = {
       role: { type: 'string', enum: values(Role) },
     },
   },
+  ProjectOverview: {
+    type: 'object',
+    description: 'FR10 US10-2: a project with its progress, the same on the list and the overview',
+    properties: {
+      id: { type: 'integer' },
+      name: { type: 'string', example: 'Website Relaunch' },
+      description: { type: 'string' },
+      startDate: { type: 'string', format: 'date' },
+      taskCount: { type: 'integer', example: 13 },
+      doneCount: { type: 'integer', example: 4 },
+      openTaskCount: { type: 'integer', description: 'Tasks that are not DONE', example: 9 },
+      progress: {
+        type: 'integer',
+        minimum: 0,
+        maximum: 100,
+        description: 'Done ÷ all as a whole percent; 0 for a project with no tasks',
+        example: 31,
+      },
+      members: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            id: { type: 'integer' },
+            name: { type: 'string' },
+            role: { type: 'string', enum: values(Role) },
+            openTaskCount: { type: 'integer' },
+          },
+        },
+      },
+    },
+  },
+  RemovedMember: {
+    type: 'object',
+    properties: {
+      projectId: { type: 'integer' },
+      userId: { type: 'integer' },
+      unassignedTaskCount: {
+        type: 'integer',
+        description: "How many of the member's open tasks are now unassigned",
+        example: 2,
+      },
+    },
+  },
   AddedMember: {
     type: 'object',
     properties: {
@@ -163,6 +207,12 @@ const schemas = {
       content: { type: 'string', example: 'Started work on this' },
       name: { type: 'string', description: "The author's name", example: 'Karim' },
       createdAt: { type: 'string', format: 'date-time' },
+      editedAt: {
+        type: 'string',
+        format: 'date-time',
+        nullable: true,
+        description: 'FR10: when the author last edited it; null if never',
+      },
     },
   },
   Notification: {
@@ -286,8 +336,8 @@ const paths = {
     },
     get: {
       tags: ['Projects'],
-      summary: 'Projects I belong to',
-      responses: { 200: reply('My projects', list('Project')), 401: notLoggedIn },
+      summary: 'Projects I belong to, each with its progress and members (FR10 US10-2)',
+      responses: { 200: reply('My projects', list('ProjectOverview')), 401: notLoggedIn },
     },
   },
   '/api/projects/{id}': {
@@ -300,6 +350,62 @@ const paths = {
         401: notLoggedIn,
         403: notAllowed,
         404: notFound,
+      },
+    },
+    patch: {
+      tags: ['Projects (FR10)'],
+      summary: 'Rename a project or edit its description (manager only)',
+      description:
+        'Send only the fields to change. Name 1–100 characters, description at most 1000 ' +
+        '(both after trimming). The start date cannot be changed.',
+      parameters: [idParam('id', 'Project id')],
+      requestBody: body(
+        {
+          type: 'object',
+          properties: {
+            name: { type: 'string', minLength: 1, maxLength: 100 },
+            description: { type: 'string', maxLength: 1000 },
+          },
+        },
+        { name: 'Website Relaunch 2027', description: 'Phase two' },
+      ),
+      responses: {
+        200: reply('Updated project', ref('Project')),
+        400: invalid,
+        401: notLoggedIn,
+        403: error('Not a manager of this project'),
+        404: notFound,
+      },
+    },
+  },
+  '/api/projects/{id}/overview': {
+    get: {
+      tags: ['Projects (FR10)'],
+      summary: 'Progress, open-task counts and members with their roles (members only)',
+      parameters: [idParam('id', 'Project id')],
+      responses: {
+        200: reply('The overview', ref('ProjectOverview')),
+        401: notLoggedIn,
+        403: notAllowed,
+        404: notFound,
+      },
+    },
+  },
+  '/api/projects/{id}/members/{userId}': {
+    delete: {
+      tags: ['Projects (FR10)'],
+      summary: 'Remove a member (manager only); their open tasks become unassigned',
+      description:
+        'Unassigning the open (not DONE) tasks and removing the membership happen in one ' +
+        'transaction: if either fails, neither is saved. The last manager cannot be removed.',
+      parameters: [idParam('id', 'Project id'), idParam('userId', 'User id of the member')],
+      responses: {
+        200: reply('Removed', ref('RemovedMember')),
+        400: error('User id is not a positive whole number'),
+        401: notLoggedIn,
+        403: error('Not a manager of this project'),
+        404: error('No such project, or the user is not a member'),
+        409: error('The user is the last manager of the project'),
       },
     },
   },
@@ -576,6 +682,39 @@ const paths = {
         200: reply('Comments', list('Comment')),
         401: notLoggedIn,
         403: notAllowed,
+        404: notFound,
+      },
+    },
+  },
+  '/api/comments/{id}': {
+    patch: {
+      tags: ['Comments (FR10)'],
+      summary: 'Edit your own comment (author only); sets editedAt',
+      parameters: [idParam('id', 'Comment id')],
+      requestBody: body(
+        {
+          type: 'object',
+          required: ['content'],
+          properties: { content: { type: 'string', minLength: 1, maxLength: 2000 } },
+        },
+        { content: 'Second draft is up' },
+      ),
+      responses: {
+        200: reply('Updated comment', ref('Comment')),
+        400: error('Empty, only spaces, or longer than 2000 characters'),
+        401: notLoggedIn,
+        403: error('Not the author, or no longer a member of the project'),
+        404: notFound,
+      },
+    },
+    delete: {
+      tags: ['Comments (FR10)'],
+      summary: 'Delete your own comment (author only)',
+      parameters: [idParam('id', 'Comment id')],
+      responses: {
+        204: reply('Deleted (no body)'),
+        401: notLoggedIn,
+        403: error('Not the author, or no longer a member of the project'),
         404: notFound,
       },
     },
