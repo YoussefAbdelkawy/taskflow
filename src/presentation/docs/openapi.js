@@ -228,6 +228,38 @@ const schemas = {
       hasNext: { type: 'boolean' },
     },
   },
+  SearchResults: {
+    type: 'object',
+    description: 'FR11 US11-1: the command palette groups, at most 8 items each',
+    properties: {
+      query: { type: 'string', description: 'The search text, trimmed', example: 'home' },
+      tasks: {
+        type: 'array',
+        maxItems: 8,
+        items: {
+          type: 'object',
+          properties: {
+            id: { type: 'integer' },
+            title: { type: 'string', example: 'Design the home page' },
+            status: { type: 'string', enum: values(TaskStatus) },
+            projectId: { type: 'integer' },
+            projectName: { type: 'string', example: 'Website Relaunch' },
+          },
+        },
+      },
+      projects: {
+        type: 'array',
+        maxItems: 8,
+        items: {
+          type: 'object',
+          properties: {
+            id: { type: 'integer' },
+            name: { type: 'string', example: 'Website Relaunch' },
+          },
+        },
+      },
+    },
+  },
   Comment: {
     type: 'object',
     properties: {
@@ -892,6 +924,29 @@ const paths = {
         401: notLoggedIn,
         403: error('Not the manager of this project'),
         404: notFound,
+      },
+    },
+  },
+  '/api/search': {
+    get: {
+      tags: ['Search (FR11)'],
+      summary: 'Command palette: my tasks and projects whose title or name contains q',
+      description:
+        'Only tasks and projects of projects you belong to. Case-insensitive; % and _ match ' +
+        'themselves. q is trimmed; an empty or missing q returns two empty groups.',
+      parameters: [
+        {
+          name: 'q',
+          in: 'query',
+          required: false,
+          description: 'Search text, at most 100 characters after trimming',
+          schema: { type: 'string', maxLength: 100, example: 'home' },
+        },
+      ],
+      responses: {
+        200: reply('Tasks and projects, at most 8 of each', ref('SearchResults')),
+        400: error('q is longer than 100 characters, or was sent more than once'),
+        401: notLoggedIn,
       },
     },
   },
