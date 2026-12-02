@@ -9,7 +9,10 @@ test.beforeAll(resetDb);
 
 const EXTRA_TASKS = 21; // Mona: 2 seeded + 21 → 23 tasks, so two pages of 20
 
+// The <dialog> itself has no size (Basecoat draws a fixed panel inside it), so visibility is
+// checked on that panel
 const palette = (page) => page.locator('#command-palette');
+const palettePanel = (page) => palette(page).locator('.command');
 const paletteInput = (page) => page.locator('#command-palette-input');
 const paletteItems = (page) => palette(page).getByRole('menuitem');
 const rows = (page) => page.locator('#my-task-list tr');
@@ -17,7 +20,7 @@ const summary = (page) => page.locator('#page-summary');
 
 async function openPalette(page) {
   await page.keyboard.press('Control+k');
-  await expect(palette(page)).toBeVisible();
+  await expect(palettePanel(page)).toBeVisible();
   await expect(paletteInput(page)).toBeFocused();
 }
 
@@ -83,7 +86,7 @@ test.describe('FR11 command palette', () => {
     await openPalette(page);
     await page.keyboard.press('Escape');
 
-    await expect(palette(page)).toBeHidden();
+    await expect(palettePanel(page)).toBeHidden();
     await expect(page).toHaveURL(/index\.html$/);
   });
 
@@ -93,7 +96,7 @@ test.describe('FR11 command palette', () => {
     await loginAs(page, 'karim');
     await page.locator('#open-search').click();
 
-    await expect(palette(page)).toBeVisible();
+    await expect(palettePanel(page)).toBeVisible();
     await expect(page).toHaveURL(/index\.html$/);
   });
 
