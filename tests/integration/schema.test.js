@@ -16,6 +16,7 @@ describe('schema.sql', () => {
 
     expect(names).toEqual([
       'comments',
+      'notification_preferences',
       'notifications',
       'project_members',
       'projects',
