@@ -41,12 +41,18 @@ class InMemoryTaskRepository extends InMemoryRepository {
     return this.findAll().find(isMatch) ?? null;
   }
 
-  // Like TaskRepository.findTasks: a filter that is undefined is not applied
-  findTasks({ assigneeId, priority, status }) {
+  // Like TaskRepository.findTasks: a filter that is undefined is not applied.
+  // FR11: titleContains matches anywhere in the title, ignoring case (includes() is literal,
+  // like the escaped LIKE in SQLite).
+  findTasks({ assigneeId, priority, status, titleContains }) {
     const filter = Object.entries({ assigneeId, priority, status }).filter(
       ([, value]) => value !== undefined,
     );
-    return this.findAll().filter((task) => filter.every(([field, value]) => task[field] === value));
+    const hasTitle = (task) =>
+      titleContains === undefined || task.title.toLowerCase().includes(titleContains.toLowerCase());
+    return this.findAll().filter(
+      (task) => filter.every(([field, value]) => task[field] === value) && hasTitle(task),
+    );
   }
 }
 

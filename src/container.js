@@ -37,6 +37,7 @@ const CommentService = require('./business/services/CommentService');
 const NotificationService = require('./business/services/NotificationService');
 const ReportService = require('./business/services/ReportService');
 const ActivityService = require('./business/services/ActivityService');
+const SearchService = require('./business/services/SearchService');
 
 const HealthController = require('./presentation/controllers/HealthController');
 const AuthController = require('./presentation/controllers/AuthController');
@@ -48,6 +49,7 @@ const CommentController = require('./presentation/controllers/CommentController'
 const NotificationController = require('./presentation/controllers/NotificationController');
 const ReportController = require('./presentation/controllers/ReportController');
 const ActivityController = require('./presentation/controllers/ActivityController');
+const SearchController = require('./presentation/controllers/SearchController');
 
 const { createAuthenticate } = require('./presentation/middleware/authenticate');
 const Scheduler = require('./presentation/scheduler/Scheduler');
@@ -131,6 +133,11 @@ function createContainer({ databasePath, schedulerIntervalMs = config.schedulerI
     taskRepository: repositories.task,
     authorizationService: services.authorization,
   });
+  // FR11 Facade: one service in front of the task and project repositories
+  services.search = new SearchService({
+    taskRepository: repositories.task,
+    projectRepository: repositories.project,
+  });
   // FR2 listens for TASK_COMPLETED (TaskService publishes it from turn 2 on)
   eventPublisher.subscribe(services.recurrence);
   eventPublisher.subscribe(services.notification);
@@ -148,6 +155,7 @@ function createContainer({ databasePath, schedulerIntervalMs = config.schedulerI
     notification: new NotificationController({ notificationService: services.notification }),
     report: new ReportController({ reportService: services.report }),
     activity: new ActivityController({ activityService: services.activity }),
+    search: new SearchController({ searchService: services.search }),
   };
   const middleware = { authenticate: createAuthenticate(services.auth) };
   // Built here, started only by server.js

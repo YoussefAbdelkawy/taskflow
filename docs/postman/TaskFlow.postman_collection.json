@@ -3638,6 +3638,362 @@
       ]
     },
     {
+      "name": "13. FR11 Search and My tasks",
+      "item": [
+        {
+          "name": "US11-1 Karim searches \"HOME\": the seeded task, grouped, with its project",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{karimToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/search?q=HOME",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "search"],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "HOME"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"two groups, the query trimmed\", () => { const body = pm.response.json(); pm.expect(body.query).to.eql(\"HOME\"); pm.expect(body.tasks).to.be.an(\"array\"); pm.expect(body.projects).to.be.an(\"array\"); });",
+                  "pm.test(\"case-insensitive: finds \\\"Design the home page\\\" with its project name\", () => { const task = pm.response.json().tasks.find((t) => t.title === \"Design the home page\"); pm.expect(task).to.be.an(\"object\"); pm.expect(task.projectName).to.eql(\"Website Relaunch\"); });",
+                  "pm.test(\"at most 8 per group (AC2)\", () => { const body = pm.response.json(); pm.expect(body.tasks.length).to.be.at.most(8); pm.expect(body.projects.length).to.be.at.most(8); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "US11-1 Karim searches \"relaunch\": the project group",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{karimToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/search?q=relaunch",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "search"],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "relaunch"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"the project is found by name\", () => pm.expect(pm.response.json().projects.map((p) => p.name)).to.include(\"Website Relaunch\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "US11-1 AC1 Hany (in no project) finds nothing",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{hanyToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/search?q=home",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "search"],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "home"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"both groups are empty\", () => { const body = pm.response.json(); pm.expect(body.tasks).to.eql([]); pm.expect(body.projects).to.eql([]); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "US11-1 \"%\" is matched literally, not as \"anything\"",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{karimToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/search?q=%25",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "search"],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "%25"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"no seeded title contains %\", () => pm.expect(pm.response.json().tasks).to.eql([]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "US11-1 q of 101 characters → 400",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{karimToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/search?q=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "search"],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"error names the limit\", () => pm.expect(pm.response.json().error).to.eql(\"Search text must be at most 100 characters\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "US11-2 My tasks searched for \"HOME\", one per page",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{karimToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks?q=HOME&pageSize=1",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tasks"],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "HOME"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "1"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"still an array, at most pageSize long\", () => { const body = pm.response.json(); pm.expect(body).to.be.an(\"array\"); pm.expect(body.length).to.be.at.most(1); });",
+                  "pm.test(\"case-insensitive: every title contains home\", () => pm.expect(pm.response.json().every((t) => t.title.toLowerCase().includes(\"home\"))).to.eql(true));",
+                  "pm.test(\"X-Total-Count is the number of matches on all pages\", () => { const total = Number(pm.response.headers.get(\"X-Total-Count\")); pm.expect(total).to.be.at.least(pm.response.json().length); pm.expect(total).to.be.at.least(1); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "US11-2 a page past the end → [] with the total",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{karimToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks?page=999",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tasks"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "999"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"empty page\", () => pm.expect(pm.response.json()).to.eql([]));",
+                  "pm.test(\"the total is still sent\", () => pm.expect(Number(pm.response.headers.get(\"X-Total-Count\"))).to.be.at.least(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "US11-2 page=0 → 400",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{karimToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks?page=0",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tasks"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"error names the rule\", () => pm.expect(pm.response.json().error).to.eql(\"Page must be a whole number of at least 1\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "US11-2 pageSize=101 → 400",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{karimToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks?pageSize=101",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tasks"],
+              "query": [
+                {
+                  "key": "pageSize",
+                  "value": "101"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"error names the range\", () => pm.expect(pm.response.json().error).to.eql(\"Page size must be a whole number from 1 to 100\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "US11-1 without a token → 401",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/search?q=home",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "search"],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "home"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"status is 401\", () => pm.response.to.have.status(401));"]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "9. Logout and unknown routes",
       "description": "",
       "item": [
