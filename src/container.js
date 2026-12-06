@@ -50,6 +50,7 @@ const DependencyController = require('./presentation/controllers/DependencyContr
 const ProjectController = require('./presentation/controllers/ProjectController');
 const CommentController = require('./presentation/controllers/CommentController');
 const NotificationController = require('./presentation/controllers/NotificationController');
+const NotificationPreferenceController = require('./presentation/controllers/NotificationPreferenceController');
 const ReportController = require('./presentation/controllers/ReportController');
 const ActivityController = require('./presentation/controllers/ActivityController');
 const SearchController = require('./presentation/controllers/SearchController');
@@ -166,6 +167,9 @@ function createContainer({ databasePath, schedulerIntervalMs = config.schedulerI
     project: new ProjectController({ projectService: services.project }),
     comment: new CommentController({ commentService: services.comment }),
     notification: new NotificationController({ notificationService: services.notification }),
+    notificationPreference: new NotificationPreferenceController({
+      preferenceService: services.notificationPreference,
+    }),
     report: new ReportController({ reportService: services.report }),
     activity: new ActivityController({ activityService: services.activity }),
     search: new SearchController({ searchService: services.search }),
