@@ -134,6 +134,7 @@ const ui = (() => {
     if (!list) {
       list = el('ol', { className: 'toaster', attrs: { id: 'toaster', 'aria-live': 'polite' } });
       document.body.append(list);
+      window.basecoat?.init('toaster'); // set it up now, or the first toast would be lost
     }
     return list;
   }
