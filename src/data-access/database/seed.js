@@ -16,6 +16,7 @@ const TABLES_TO_CLEAR = Object.freeze([
   'task_status_history',
   'comments',
   'notifications',
+  'notification_preferences',
   'task_dependencies',
   'tasks',
   'recurrence_rules',
