@@ -28,6 +28,7 @@ const NotificationType = Object.freeze({
   ASSIGNED: 'ASSIGNED',
   DUE_SOON: 'DUE_SOON',
   OVERDUE: 'OVERDUE',
+  COMMENTED: 'COMMENTED',
 });
 
 module.exports = { TaskStatus, Priority, Role, Frequency, NotificationType };
