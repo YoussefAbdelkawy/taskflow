@@ -14,7 +14,7 @@ One section per pattern: the problem, the pattern, where it is in the code, why 
 | Observer subscriber `ActivityService` | FR9           | Ali                  | `src/business/services/ActivityService.js`                   |
 | Repository + Dependency injection     | FR10          | Fady                 | `ProjectRepository`, `CommentRepository`, `src/container.js` |
 | Facade                                | FR11          | Mostafa              | `src/business/services/SearchService.js`                     |
-| Factory Method                        | FR12          | Tony                 | `NotificationFactory` (to do)                                |
+| Factory Method                        | FR12          | Tony                 | `src/business/notifications/`                                |
 
 ---
 
@@ -124,4 +124,12 @@ One section per pattern: the problem, the pattern, where it is in the code, why 
 
 ## Factory Method (FR12, Tony)
 
-To do.
+- **Problem:** there are four kinds of notification (Assigned, Due soon, Overdue, Comment on my task), each with its own text, and some are sent once per task while others are sent every time. In Milestone 2 `NotificationService` built every message itself, so each new type made the service longer and mixed wording with the rules about who is notified.
+- **Pattern:** `NotificationCreator` is the abstract creator. Its `create(data)` builds the notification the same way for every type and calls one step that subclasses must supply: `buildMessage(data)`, the **factory method**. `AssignedCreator`, `DueSoonCreator`, `OverdueCreator` and `CommentCreator` each implement it. `NotificationFactory.create(type, data)` finds the right creator in a lookup table.
+- **Where:**
+  - `src/business/notifications/NotificationCreator.js`, `NotificationFactory.js` and `creators/`.
+  - `src/business/services/NotificationService.js`: its private `#notify(type, data)` is the only place that creates notifications. It checks the user's preferences, then `isOncePerTask`, then asks the factory. It contains no message text.
+  - `src/container.js`: builds one factory and passes it to `NotificationService` and `NotificationPreferenceService`.
+  - Tests: `tests/unit/business/notifications/NotificationFactory.test.js`.
+- **Why it beats the alternative:** a `switch (type)` in the service would need a new `case` for the text, another for "once or every time" and another for the Settings label. With creators, everything about one type is in one small class that is tested without a database. Forgetting `buildMessage` or using a type without a creator throws an error instead of sending an empty message.
+- **Extend (NFR12):** a new type is one creator class (listed in `CREATORS`), one `NotificationType` value and one value in the `CHECK` in `schema.sql`. The Settings page shows its switch by itself, because the list comes from the factory, and `connection.js` upgrades existing database files. Something must still send it: the event or schedule that calls `#notify`.
