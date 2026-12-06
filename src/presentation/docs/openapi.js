@@ -289,6 +289,18 @@ const schemas = {
       createdAt: { type: 'string', format: 'date-time' },
     },
   },
+  NotificationPreference: {
+    type: 'object',
+    properties: {
+      type: { type: 'string', enum: values(NotificationType) },
+      label: { type: 'string', example: 'Comment on my task' },
+      description: {
+        type: 'string',
+        example: 'Someone else comments on a task assigned to you',
+      },
+      isEnabled: { type: 'boolean', description: 'false = this type is not created for me' },
+    },
+  },
   Report: {
     type: 'object',
     description: 'Built by ReportBuilder (Builder pattern); frozen',
@@ -692,7 +704,53 @@ const paths = {
     get: {
       tags: ['Notifications (FR3)'],
       summary: 'My notifications, newest first',
-      responses: { 200: reply('Notifications', list('Notification')), 401: notLoggedIn },
+      parameters: [
+        {
+          name: 'limit',
+          in: 'query',
+          description: 'FR12 US12-2: only the latest ones (the bell asks for 5); all if missing',
+          schema: { type: 'integer', minimum: 1, maximum: 50 },
+        },
+      ],
+      responses: {
+        200: reply('Notifications', list('Notification')),
+        400: error('limit is not a whole number from 1 to 50'),
+        401: notLoggedIn,
+      },
+    },
+  },
+  '/api/notifications/read-all': {
+    patch: {
+      tags: ['Notification centre (FR12)'],
+      summary: 'Mark all my notifications as read',
+      responses: {
+        200: reply('How many were unread', { type: 'object', example: { updated: 3 } }),
+        401: notLoggedIn,
+      },
+    },
+  },
+  '/api/me/notification-preferences': {
+    get: {
+      tags: ['Notification centre (FR12)'],
+      summary: 'Every notification type, and whether I have it on (all on by default)',
+      responses: {
+        200: reply('My preferences', list('NotificationPreference')),
+        401: notLoggedIn,
+      },
+    },
+    put: {
+      tags: ['Notification centre (FR12)'],
+      summary: 'Turn notification types on or off',
+      description: 'Types that are left out keep their value. Muted types are not created.',
+      requestBody: body(
+        { type: 'object', additionalProperties: { type: 'boolean' } },
+        { COMMENTED: false, DUE_SOON: true },
+      ),
+      responses: {
+        200: reply('My preferences after the change', list('NotificationPreference')),
+        400: invalid,
+        401: notLoggedIn,
+      },
     },
   },
   '/api/notifications/unread-count': {
