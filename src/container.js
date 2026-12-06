@@ -23,10 +23,12 @@ const TaskDependencyRepository = require('./data-access/repositories/TaskDepende
 const TaskActivityRepository = require('./data-access/repositories/TaskActivityRepository');
 const CommentRepository = require('./data-access/repositories/CommentRepository');
 const NotificationRepository = require('./data-access/repositories/NotificationRepository');
+const NotificationPreferenceRepository = require('./data-access/repositories/NotificationPreferenceRepository');
 const ReportRepository = require('./data-access/repositories/ReportRepository');
 
 const PasswordHasher = require('./data-access/security/PasswordHasher');
 const EventPublisher = require('./business/events/EventPublisher');
+const NotificationFactory = require('./business/notifications/NotificationFactory');
 const AuthService = require('./business/services/AuthService');
 const RecurrenceService = require('./business/services/RecurrenceService');
 const AuthorizationService = require('./business/services/AuthorizationService');
@@ -35,6 +37,7 @@ const DependencyService = require('./business/services/DependencyService');
 const ProjectService = require('./business/services/ProjectService');
 const CommentService = require('./business/services/CommentService');
 const NotificationService = require('./business/services/NotificationService');
+const NotificationPreferenceService = require('./business/services/NotificationPreferenceService');
 const ReportService = require('./business/services/ReportService');
 const ActivityService = require('./business/services/ActivityService');
 const SearchService = require('./business/services/SearchService');
@@ -68,6 +71,7 @@ function createContainer({ databasePath, schedulerIntervalMs = config.schedulerI
     taskActivity: new TaskActivityRepository(db),
     comment: new CommentRepository(db),
     notification: new NotificationRepository(db),
+    notificationPreference: new NotificationPreferenceRepository(db),
     report: new ReportRepository(db),
   };
   const passwordHasher = new PasswordHasher();
@@ -111,6 +115,7 @@ function createContainer({ databasePath, schedulerIntervalMs = config.schedulerI
     commentRepository: repositories.comment,
     taskRepository: repositories.task,
     authorizationService: services.authorization,
+    eventPublisher, // FR12 US12-3: publishes COMMENT_ADDED
   });
   // FR1: publishes through the SAME eventPublisher that RecurrenceService listens to
   services.task = new TaskService({
@@ -121,10 +126,18 @@ function createContainer({ databasePath, schedulerIntervalMs = config.schedulerI
     eventPublisher,
     dependencyService: services.dependency,
   });
+  // FR12: one factory, shared by the service that sends and the one that lists the types
+  const notificationFactory = new NotificationFactory();
+  services.notificationPreference = new NotificationPreferenceService({
+    preferenceRepository: repositories.notificationPreference,
+    notificationFactory,
+  });
   services.notification = new NotificationService({
     notificationRepository: repositories.notification,
     taskRepository: repositories.task,
     projectRepository: repositories.project,
+    preferenceService: services.notificationPreference,
+    notificationFactory,
   });
   // FR7: reports and the dashboard only read data
   services.report = new ReportService({
