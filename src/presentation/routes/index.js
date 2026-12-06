@@ -75,6 +75,9 @@ function createRoutes({ controllers, authenticate }) {
   router.get('/projects/:id/activity', controllers.activity.listProject);
   router.get('/tasks/:id/activity', controllers.activity.listTask);
 
+  // FR11 (Mostafa): command palette search over my tasks and projects
+  router.get('/search', controllers.search.search); // US11-1
+
   // 4. Anything else under /api: a JSON 404 through errorHandler (must stay last)
   router.use((req) => {
     throw new NotFoundError(`No such API route: ${req.method} ${req.originalUrl}`);

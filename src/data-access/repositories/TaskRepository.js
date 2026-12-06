@@ -1,5 +1,5 @@
 const BaseRepository = require('./BaseRepository');
-const { toRow, insertRow, updateRow, deleteRow } = require('./sqlHelpers');
+const { toRow, insertRow, updateRow, deleteRow, likePattern } = require('./sqlHelpers');
 
 const TABLE = 'tasks';
 const COLUMNS = Object.freeze({
@@ -75,20 +75,59 @@ class TaskRepository extends BaseRepository {
   /**
    * FR5: one SQL query that adds a WHERE condition only for the filters that were given.
    * Column names come from COLUMNS (our code); every value goes through a ? placeholder.
-   * @param {{ assigneeId?: number, priority?: string, status?: string }} filter
+   * FR11: titleContains adds "title contains the text" (case-insensitive, % and _ literal).
+   * @param {{ assigneeId?: number, priority?: string, status?: string,
+   *           titleContains?: string }} filter
    * @returns {object[]} the matching tasks, in id order (the service sorts them)
    */
-  findTasks({ assigneeId, priority, status }) {
+  findTasks({ assigneeId, priority, status, titleContains }) {
     // Declarative: keep the filters that have a value, then turn each into "column = ?"
     const given = Object.entries({ assigneeId, priority, status }).filter(
       ([, value]) => value !== undefined,
     );
-    const where = given.map(([field]) => `${COLUMNS[field]} = ?`).join(' AND ');
+    const conditions = given.map(([field]) => `${COLUMNS[field]} = ?`);
+    const values = given.map(([, value]) => value);
+    if (titleContains !== undefined) {
+      conditions.push("title LIKE ? ESCAPE '\\'");
+      values.push(likePattern(titleContains));
+    }
+    const where = conditions.join(' AND ');
     const sql = `SELECT * FROM tasks${where ? ` WHERE ${where}` : ''} ORDER BY id`;
     return this.db
       .prepare(sql)
-      .all(...given.map(([, value]) => value))
+      .all(...values)
       .map(toTask);
+  }
+
+  /**
+   * FR11 US11-1: the task half of the command palette search.
+   * @param {{ userId: number, text: string, limit: number }} criteria
+   * @returns {{ id: number, title: string, status: string, projectId: number,
+   *             projectName: string }[]} at most `limit` tasks whose title contains text
+   *          (case-insensitive, % and _ literal), from projects userId belongs to, earliest
+   *          due date first
+   * modifies: nothing
+   */
+  searchByTitle({ userId, text, limit }) {
+    // Declarative: one query says "my projects' tasks whose title contains the text"
+    return this.db
+      .prepare(
+        `SELECT t.id, t.title, t.status, t.project_id, p.name AS project_name
+         FROM tasks t
+         JOIN projects p ON p.id = t.project_id
+         JOIN project_members pm ON pm.project_id = t.project_id AND pm.user_id = ?
+         WHERE t.title LIKE ? ESCAPE '\\'
+         ORDER BY t.due_date, t.id
+         LIMIT ?`,
+      )
+      .all(userId, likePattern(text), limit)
+      .map((row) => ({
+        id: row.id,
+        title: row.title,
+        status: row.status,
+        projectId: row.project_id,
+        projectName: row.project_name,
+      }));
   }
 
   findOpenDueBefore(dateTime) {

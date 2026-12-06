@@ -237,4 +237,44 @@ describe('public/js/api.js', () => {
       await expect(api.download('/projects/1/report.csv')).rejects.toMatchObject({ status: 403 });
     });
   });
+
+  describe('getPage (US11-2)', () => {
+    const pageResponse = (body, totalHeader) => ({
+      ok: true,
+      status: 200,
+      headers: { get: (name) => (name === 'X-Total-Count' ? totalHeader : null) },
+      json: async () => body,
+    });
+
+    it('US11-2 AC2 returns the page of items and the total from X-Total-Count', async () => {
+      const { api, calls } = loadApi({
+        storage: fakeStorage({ [TOKEN_KEY]: 'abc' }),
+        response: pageResponse([{ id: 21 }], '21'),
+      });
+
+      const result = await api.getPage('/tasks?page=2');
+
+      expect(result.items).toEqual([{ id: 21 }]);
+      expect(result.total).toBe(21);
+      expect(calls[0].url).toBe('/api/tasks?page=2');
+      expect(calls[0].options.headers.Authorization).toBe('Bearer abc');
+    });
+
+    it('US11-2 without the header, the total is the number of items received', async () => {
+      const { api } = loadApi({ response: pageResponse([{ id: 1 }, { id: 2 }], null) });
+
+      expect((await api.getPage('/tasks')).total).toBe(2);
+    });
+
+    it('US11-2 a refused page throws the server error like every other call', async () => {
+      const { api } = loadApi({
+        response: jsonResponse(400, { error: 'Page must be a whole number of at least 1' }),
+      });
+
+      await expect(api.getPage('/tasks?page=0')).rejects.toMatchObject({
+        status: 400,
+        message: 'Page must be a whole number of at least 1',
+      });
+    });
+  });
 });
