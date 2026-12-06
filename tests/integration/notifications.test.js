@@ -138,10 +138,11 @@ describe('FR3 notifications', () => {
 
   it('serves the notifications page with the shared header and read action', async () => {
     const response = await request(app).get('/notifications.html');
+    const script = await request(app).get('/js/notifications.js');
 
     expect(response.status).toBe(200);
     expect(response.text).toContain('<header id="app-header"></header>');
-    expect(response.text).toContain('Mark as read');
+    expect(script.text).toContain('Mark as read');
     expect(response.text).toContain('js/layout.js');
   });
 
