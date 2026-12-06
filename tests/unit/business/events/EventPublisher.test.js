@@ -36,7 +36,9 @@ describe('eventNames', () => {
       TASK_COMPLETED: 'TASK_COMPLETED',
       TASK_UPDATED: 'TASK_UPDATED',
       TASK_DELETED: 'TASK_DELETED',
-      DEPENDENCY_ADDED: 'DEPENDENCY_ADDED',
+      COMMENT_ADDED: 'COMMENT_ADDED',
+      DEPENDENCY_ADDED: 'COMMENT_ADDED',
+      'DEPENDENCY_ADDED',
       DEPENDENCY_REMOVED: 'DEPENDENCY_REMOVED',
     });
     expect(Object.isFrozen(EventNames)).toBe(true);
