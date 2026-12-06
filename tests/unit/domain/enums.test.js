@@ -12,7 +12,7 @@ describe('domain enums', () => {
     ['Priority', Priority, ['LOW', 'MEDIUM', 'HIGH']],
     ['Role', Role, ['MANAGER', 'MEMBER']],
     ['Frequency', Frequency, ['DAILY', 'WEEKLY', 'MONTHLY']],
-    ['NotificationType', NotificationType, ['ASSIGNED', 'DUE_SOON', 'OVERDUE']],
+    ['NotificationType', NotificationType, ['ASSIGNED', 'DUE_SOON', 'OVERDUE', 'COMMENTED']],
   ])('%s has exactly the agreed values, each equal to its key', (_name, values, expected) => {
     expect(Object.keys(values)).toEqual(expected);
     expect(Object.values(values)).toEqual(expected);
