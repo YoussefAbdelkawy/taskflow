@@ -190,7 +190,9 @@ test.describe('FR12 settings page', () => {
     await loginAs(page, 'karim');
     await page.goto('/settings.html');
     await page.route('**/api/me/notification-preferences', (route) =>
-      route.fulfill({ status: 500, json: { error: 'Something went wrong' } }),
+      route.request().method() === 'PUT'
+        ? route.fulfill({ status: 500, json: { error: 'Something went wrong' } })
+        : route.continue(),
     );
     const overdue = page.getByRole('switch', { name: 'Overdue' });
 

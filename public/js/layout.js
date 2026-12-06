@@ -52,6 +52,8 @@ const layout = (() => {
       .forEach((item) =>
         item.setAttribute('aria-checked', String(item.dataset.themeChoice === choice)),
       );
+    // FR12: settings.html keeps its Appearance choice in step with the user menu
+    document.dispatchEvent(new CustomEvent('taskflow:theme-changed'));
   }
 
   // ---------------------------------------------------------------- sidebar
@@ -150,6 +152,12 @@ const layout = (() => {
             ...THEMES.map(themeItem),
           ),
           el('hr', { attrs: { role: 'separator' } }),
+          el(
+            'a',
+            { attrs: { role: 'menuitem', id: 'open-settings', href: 'settings.html' } },
+            ui.icon('settings'),
+            el('span', { text: 'Settings' }),
+          ),
           logoutItem,
         ),
       ),
@@ -241,6 +249,8 @@ const layout = (() => {
           'data-size': 'icon-sm',
           'aria-label': 'Notifications',
           id: 'open-notifications',
+          'aria-haspopup': 'dialog',
+          'aria-expanded': 'false',
         },
       },
       ui.icon('bell'),
@@ -332,5 +342,5 @@ const layout = (() => {
     return user;
   }
 
-  return { userReady: init(), refreshUnreadCount, setTheme };
+  return { userReady: init(), refreshUnreadCount, setTheme, getTheme: readTheme };
 })();
