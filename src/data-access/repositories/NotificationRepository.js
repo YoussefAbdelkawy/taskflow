@@ -2,6 +2,7 @@ const BaseRepository = require('./BaseRepository');
 const { toRow, insertRow, updateRow, deleteRow } = require('./sqlHelpers');
 
 const TABLE = 'notifications';
+const NO_LIMIT = -1; // SQLite: a negative LIMIT returns every row
 const COLUMNS = Object.freeze({
   userId: 'user_id',
   taskId: 'task_id',
@@ -51,15 +52,36 @@ class NotificationRepository extends BaseRepository {
     return deleteRow(this.db, { table: TABLE, id });
   }
 
-  findByUser(userId) {
+  /**
+   * @param {number} userId
+   * @param {{ limit?: number }} [options] - limit (FR12 US12-2): only the latest ones
+   * @returns {object[]} the user's notifications, newest first
+   * modifies: nothing
+   */
+  findByUser(userId, { limit = NO_LIMIT } = {}) {
     return this.db
-      .prepare('SELECT * FROM notifications WHERE user_id = ? ORDER BY created_at DESC, id DESC')
-      .all(userId)
+      .prepare(
+        'SELECT * FROM notifications WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT ?',
+      )
+      .all(userId, limit)
       .map(toNotification);
   }
 
   markRead(id) {
     return this.update(id, { isRead: true });
+  }
+
+  /**
+   * FR12 US12-2 AC1
+   * @param {number} userId
+   * @returns {number} how many notifications changed from unread to read
+   * modifies: the user's unread notifications
+   */
+  markAllRead(userId) {
+    const { changes } = this.db
+      .prepare('UPDATE notifications SET is_read = 1 WHERE user_id = ? AND is_read = 0')
+      .run(userId);
+    return Number(changes);
   }
 
   exists({ userId, taskId, type }) {
