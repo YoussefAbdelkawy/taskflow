@@ -19,6 +19,10 @@ class InMemoryProjectRepository extends InMemoryRepository {
     return { ...member };
   }
 
+  findMembers(projectId) {
+    return this.members.filter((member) => member.projectId === projectId);
+  }
+
   findMemberRole({ projectId, userId }) {
     const member = this.members.find((m) => m.projectId === projectId && m.userId === userId);
     return member ? member.role : null;
@@ -62,9 +66,51 @@ class InMemoryRecurrenceRuleRepository extends InMemoryRepository {
   }
 }
 
+// FR12: newest first, like NotificationRepository (ids grow with time in these tests)
+class InMemoryNotificationRepository extends InMemoryRepository {
+  create(data) {
+    return super.create({ isRead: false, ...data });
+  }
+
+  findByUser(userId, { limit } = {}) {
+    return this.findAll()
+      .filter((notification) => notification.userId === userId)
+      .reverse()
+      .slice(0, limit);
+  }
+
+  exists({ userId, taskId, type }) {
+    return this.findByUser(userId).some((item) => item.taskId === taskId && item.type === type);
+  }
+
+  markAllRead(userId) {
+    const unread = this.findByUser(userId).filter(({ isRead }) => !isRead);
+    unread.forEach(({ id }) => this.update(id, { isRead: true }));
+    return unread.length;
+  }
+}
+
+class InMemoryNotificationPreferenceRepository {
+  constructor() {
+    this.choices = new Map(); // user id -> Map of type -> isEnabled
+  }
+
+  findByUser(userId) {
+    return [...(this.choices.get(userId) ?? [])].map(([type, isEnabled]) => ({ type, isEnabled }));
+  }
+
+  saveAll(userId, choices) {
+    const saved = this.choices.get(userId) ?? new Map();
+    choices.forEach(({ type, isEnabled }) => saved.set(type, isEnabled));
+    this.choices.set(userId, saved);
+  }
+}
+
 module.exports = {
   InMemoryUserRepository,
   InMemoryProjectRepository,
   InMemoryTaskRepository,
   InMemoryRecurrenceRuleRepository,
+  InMemoryNotificationRepository,
+  InMemoryNotificationPreferenceRepository,
 };

@@ -1,4 +1,5 @@
 const { ForbiddenError, NotFoundError, ValidationError } = require('../errors/AppError');
+const EventNames = require('../events/eventNames');
 
 // FR10 US10-3 AC3: the longest comment that adding and editing accept (after trimming)
 const MAX_COMMENT_LENGTH = 2000;
@@ -19,10 +20,18 @@ function checkContent(content) {
 }
 
 class CommentService {
-  constructor({ commentRepository, taskRepository, authorizationService }) {
+  /**
+   * @param {object} deps
+   * @param {object} deps.commentRepository
+   * @param {object} deps.taskRepository
+   * @param {import('./AuthorizationService')} deps.authorizationService
+   * @param {import('../events/EventPublisher')} [deps.eventPublisher] - FR12 US12-3
+   */
+  constructor({ commentRepository, taskRepository, authorizationService, eventPublisher = null }) {
     this.commentRepository = commentRepository;
     this.taskRepository = taskRepository;
     this.authorizationService = authorizationService;
+    this.eventPublisher = eventPublisher;
   }
 
   /**
@@ -30,8 +39,9 @@ class CommentService {
    * @returns {object} the saved comment
    * requires: user is logged in, comment content is 1–2000 characters after trimming, and user
    *           is a project member
-   * effects: saves a comment with an ISO timestamp or throws an application error
-   * modifies: comments
+   * effects: saves a comment with an ISO timestamp and publishes COMMENT_ADDED, or throws an
+   *          application error
+   * modifies: comments; the observers of the EventPublisher
    */
   addComment({ taskId, content, user }) {
     // Imperative: validate and authorize before writing a comment.
@@ -39,12 +49,21 @@ class CommentService {
     const task = this.#findTask(taskId);
     this.#requireMember(user.id, task.projectId);
 
-    return this.commentRepository.create({
+    const comment = this.commentRepository.create({
       taskId,
       userId: user.id,
       content: content.trim(),
       createdAt: new Date().toISOString(),
     });
+    // FR12 US12-3: NotificationService listens and tells the assignee
+    this.eventPublisher?.publish({
+      type: EventNames.COMMENT_ADDED,
+      task,
+      comment,
+      actorId: user.id,
+      occurredAt: comment.createdAt,
+    });
+    return comment;
   }
 
   /**

@@ -74,10 +74,19 @@ CREATE TABLE IF NOT EXISTS notifications (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   task_id INTEGER REFERENCES tasks(id) ON DELETE CASCADE,
-  type TEXT NOT NULL CHECK (type IN ('ASSIGNED', 'DUE_SOON', 'OVERDUE')),
+  type TEXT NOT NULL CHECK (type IN ('ASSIGNED', 'DUE_SOON', 'OVERDUE', 'COMMENTED')),
   message TEXT NOT NULL,
   is_read INTEGER NOT NULL DEFAULT 0 CHECK (is_read IN (0, 1)),
   created_at TEXT NOT NULL
+);
+
+-- FR12 US12-1: one row per choice a user made; no row means the type is on (the default).
+-- type has no CHECK, so a new type changes only the notifications table (NFR12).
+CREATE TABLE IF NOT EXISTS notification_preferences (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  type TEXT NOT NULL,
+  is_enabled INTEGER NOT NULL CHECK (is_enabled IN (0, 1)),
+  PRIMARY KEY (user_id, type)
 );
 
 CREATE TABLE IF NOT EXISTS task_dependencies (

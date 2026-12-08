@@ -65,6 +65,10 @@ function createRoutes({ controllers, authenticate }) {
   router.get('/notifications', controllers.notification.listMine);
   router.get('/notifications/unread-count', controllers.notification.unreadCount);
   router.patch('/notifications/:id/read', controllers.notification.markRead);
+  // FR12 (Tony): notification centre and preferences
+  router.patch('/notifications/read-all', controllers.notification.markAllRead); // US12-2
+  router.get('/me/notification-preferences', controllers.notificationPreference.list); // US12-1
+  router.put('/me/notification-preferences', controllers.notificationPreference.update); // US12-1
 
   // FR7: reports (managers only) and the personal dashboard
   router.get('/projects/:id/report', controllers.report.getReport);

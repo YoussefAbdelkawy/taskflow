@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
+const { NotificationType } = require('../../domain/enums');
 
 const SCHEMA_FILE = path.join(__dirname, 'schema.sql');
 
@@ -23,18 +24,42 @@ function addMissingColumns(db) {
   }
 }
 
+// FR12: SQLite cannot change a CHECK, so a file created before a notification type existed
+// gets a new notifications table, and the old rows are copied into it.
+function allowNewNotificationTypes(db, schema) {
+  const { sql } = db.prepare("SELECT sql FROM sqlite_master WHERE name = 'notifications'").get();
+  // Declarative: is every type already in the table's CHECK?
+  if (Object.values(NotificationType).every((type) => sql.includes(`'${type}'`))) return;
+
+  // Imperative: rename, create the new table, copy, drop; all of it or nothing
+  db.exec('BEGIN');
+  try {
+    db.exec('ALTER TABLE notifications RENAME TO old_notifications');
+    db.exec(schema);
+    db.exec(`INSERT INTO notifications (id, user_id, task_id, type, message, is_read, created_at)
+      SELECT id, user_id, task_id, type, message, is_read, created_at FROM old_notifications`);
+    db.exec('DROP TABLE old_notifications');
+    db.exec('COMMIT');
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+}
+
 /**
  * @param {string} databasePath - a file path, or ':memory:' for a temporary database
  * @returns {DatabaseSync}
- * effects: opens (or creates) the database, turns on foreign keys, runs schema.sql and adds
- *          any column an older database file is missing
+ * effects: opens (or creates) the database, turns on foreign keys, runs schema.sql, adds any
+ *          column an older database file is missing and lets it store new notification types
  * modifies: the database file
  */
 function createConnection(databasePath) {
   const db = new DatabaseSync(databasePath);
   db.exec('PRAGMA foreign_keys = ON;');
-  db.exec(fs.readFileSync(SCHEMA_FILE, 'utf8'));
+  const schema = fs.readFileSync(SCHEMA_FILE, 'utf8');
+  db.exec(schema);
   addMissingColumns(db);
+  allowNewNotificationTypes(db, schema);
   return db;
 }
 
