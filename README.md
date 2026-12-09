@@ -52,20 +52,21 @@ Preparing for an evaluation? Read **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 
 ## Everyday commands
 
-| Command                 | What it does                                                                               |
-| ----------------------- | ------------------------------------------------------------------------------------------ |
-| `npm run seed`          | Deletes all data and loads the demo users, project and tasks                               |
-| `npm run dev`           | Starts the server and restarts it every time you save a file                               |
-| `npm test`              | Runs all tests                                                                             |
-| `npm run test:coverage` | Runs tests and shows how much code they cover                                              |
-| `npm run lint`          | Checks for code smells and layer-rule violations                                           |
-| `npm run lint:fix`      | Fixes what can be fixed automatically                                                      |
-| `npm run format`        | Formats every file the same way                                                            |
-| `npm run test:e2e`      | End-to-end tests in a real browser (first time: `npx playwright install chromium`)         |
-| `npm run test:api`      | Runs the Postman collection against a seeded server (Newman)                               |
-| `npm run trace`         | Regenerates the user story → test matrix in `docs/TRACEABILITY.md`                         |
-| `npm run build`         | Rebuilds `public/css/app.css` and copies icons, fonts and scripts                          |
-| `npm run check`         | lint + format check + tests with the coverage gate. **Run this before every pull request** |
+| Command                 | What it does                                                                                  |
+| ----------------------- | --------------------------------------------------------------------------------------------- |
+| `npm run seed`          | Deletes all data and loads the demo users, project and tasks                                  |
+| `npm run dev`           | Starts the server and restarts it every time you save a file                                  |
+| `npm test`              | Runs all tests                                                                                |
+| `npm run test:coverage` | Runs tests and shows how much code they cover                                                 |
+| `npm run lint`          | Checks for code smells and layer-rule violations                                              |
+| `npm run lint:fix`      | Fixes what can be fixed automatically                                                         |
+| `npm run format`        | Formats every file the same way                                                               |
+| `npm run test:e2e`      | End-to-end tests in a real browser (first time: `npx playwright install chromium`)            |
+| `npm run test:api`      | Runs the Postman collection against a seeded server (Newman)                                  |
+| `npm run trace`         | Regenerates the user story → test matrix in `docs/TRACEABILITY.md`                            |
+| `npm run test:load`     | k6 load test while `npm start` runs; also `test:stress`, `test:spike`, `test:soak` (needs k6) |
+| `npm run build`         | Rebuilds `public/css/app.css` and copies icons, fonts and scripts                             |
+| `npm run check`         | lint + format check + tests with the coverage gate. **Run this before every pull request**    |
 
 ## Project structure (Layered architecture from Milestone 1)
 

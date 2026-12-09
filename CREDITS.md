@@ -13,6 +13,7 @@ TaskFlow is built by the team on top of these open-source projects. Course polic
 | [swagger-ui-dist](https://github.com/swagger-api/swagger-ui)                  | API documentation page at `/api-docs`                                                                                                | Apache-2.0  |
 | [Jest](https://jestjs.io) and [Supertest](https://github.com/ladjs/supertest) | Unit and integration tests                                                                                                           | MIT         |
 | [Playwright](https://playwright.dev)                                          | End-to-end tests                                                                                                                     | Apache-2.0  |
+| [k6](https://k6.io)                                                           | Load, stress, spike and soak tests in `tests/load/` (a separate tool, not bundled)                                                   | AGPL-3.0    |
 | [Newman](https://github.com/postmanlabs/newman)                               | Runs the Postman collection as API regression tests                                                                                  | Apache-2.0  |
 | [ESLint](https://eslint.org) and [Prettier](https://prettier.io)              | Code quality and formatting                                                                                                          | MIT         |
 
