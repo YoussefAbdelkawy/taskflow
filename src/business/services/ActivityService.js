@@ -1,6 +1,6 @@
 const TaskObserver = require('../events/TaskObserver');
 const EventNames = require('../events/eventNames');
-const { TaskStatus } = require('../../domain/enums');
+const { Priority, TaskStatus } = require('../../domain/enums');
 const { ForbiddenError, NotFoundError, ValidationError } = require('../errors/AppError');
 
 const PAGE_SIZE = 20;
@@ -9,13 +9,32 @@ const STATUS_LABELS = Object.freeze({
   [TaskStatus.IN_PROGRESS]: 'In progress',
   [TaskStatus.DONE]: 'Done',
 });
+const PRIORITY_LABELS = Object.freeze({
+  [Priority.LOW]: 'Low',
+  [Priority.MEDIUM]: 'Medium',
+  [Priority.HIGH]: 'High',
+});
+const FIELD_SUMMARY = Object.freeze({
+  priority: (title, from, to) =>
+    `Changed the priority of “${title}” from ${PRIORITY_LABELS[from]} to ${PRIORITY_LABELS[to]}`,
+  dueDate: (title, from, to) => `Moved the due date of “${title}” from ${from} to ${to}`,
+});
+
+// Declarative: name the field only when exactly one field really changed; otherwise stay general
+function describeFieldChange({ task, changes, previousTask }) {
+  const changed = Object.keys(changes).filter((field) => changes[field] !== previousTask[field]);
+  const summarize = changed.length === 1 ? FIELD_SUMMARY[changed[0]] : undefined;
+  if (!summarize) return `Updated “${task.title}”`;
+  return summarize(task.title, previousTask[changed[0]], changes[changed[0]]);
+}
+
 const EVENT_SUMMARY = Object.freeze({
   [EventNames.TASK_CREATED]: ({ task }) => `Created task “${task.title}”`,
   [EventNames.TASK_STATUS_CHANGED]: ({ task, oldStatus }) =>
     `Moved “${task.title}” from ${STATUS_LABELS[oldStatus]} to ${STATUS_LABELS[task.status]}`,
   [EventNames.TASK_UPDATED]: ({ task, changes, previousTask, userRepository }) => {
     if (changes.assigneeId === undefined || changes.assigneeId === previousTask.assigneeId) {
-      return `Updated “${task.title}”`;
+      return describeFieldChange({ task, changes, previousTask });
     }
     const previousAssignee = userRepository.findById(previousTask.assigneeId)?.name ?? 'Unassigned';
     const assignee = userRepository.findById(task.assigneeId)?.name ?? 'Unassigned';
