@@ -49,6 +49,30 @@ test.describe('FR9 activity and dependency management', () => {
     await expect(dependencies.getByText('No prerequisites')).toBeVisible();
   });
 
+  test('US9-2 AC4 candidates appear only while searching, and Done tasks are never offered', async ({
+    page,
+  }) => {
+    await loginAs(page, 'mona');
+    await page.goto('/task.html?id=10');
+
+    const dependencies = page.locator('#dependencies');
+    const search = dependencies.getByRole('searchbox', { name: 'Search dependency candidates' });
+    const candidates = dependencies.getByRole('list', { name: 'Available dependency candidates' });
+    await expect(search).toBeVisible();
+    await expect(candidates).toBeHidden(); // a quiet panel until the manager starts typing
+
+    await search.fill('the');
+    await expect(candidates).toBeVisible();
+    await expect(candidates.getByRole('button', { name: /^Add Fix the login bug/ })).toBeVisible();
+    // "Agree on the sitemap" is Done, so it can never block anything
+    await expect(candidates.getByRole('button', { name: /^Add Agree on the sitemap/ })).toHaveCount(
+      0,
+    );
+
+    await search.fill('');
+    await expect(candidates).toBeHidden();
+  });
+
   test('US9-2 members can read prerequisites but cannot manage them', async ({ page }) => {
     await loginAs(page, 'karim');
     await page.goto('/task.html?id=10');

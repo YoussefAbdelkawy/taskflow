@@ -8,6 +8,9 @@
   let search = '';
 
   function renderCandidates(list) {
+    // Hidden until the manager types, so the panel stays short on a big project
+    list.hidden = search === '';
+    if (list.hidden) return;
     const filtered = candidates.filter((candidate) =>
       candidate.title.toLocaleLowerCase().includes(search.toLocaleLowerCase()),
     );
@@ -15,7 +18,7 @@
       list.replaceChildren(
         ui.el('li', {
           className: 'px-3 py-2 text-xs text-muted-foreground',
-          text: search ? 'No tasks match your search.' : 'No eligible tasks.',
+          text: 'No tasks match your search.',
         }),
       );
       return;
@@ -26,7 +29,7 @@
         const button = ui.el(
           'button',
           {
-            className: 'row-link w-full',
+            className: 'row-link w-full text-left',
             attrs: { type: 'button', 'aria-label': `Add ${candidate.title} as a prerequisite` },
           },
           ui.el('span', { className: 'min-w-0 flex-1 truncate', text: candidate.title }),
@@ -108,7 +111,7 @@
         className: 'input mt-4',
         attrs: {
           type: 'search',
-          placeholder: 'Search tasks',
+          placeholder: 'Search tasks to add',
           'aria-label': 'Search dependency candidates',
         },
       });

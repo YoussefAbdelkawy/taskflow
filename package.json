@@ -25,7 +25,11 @@
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "test:api": "node --disable-warning=ExperimentalWarning scripts/api-tests.js",
-    "trace": "node scripts/traceability.js"
+    "trace": "node scripts/traceability.js",
+    "test:load": "k6 run tests/load/load.js",
+    "test:stress": "k6 run tests/load/stress.js",
+    "test:spike": "k6 run tests/load/spike.js",
+    "test:soak": "k6 run tests/load/soak.js"
   },
   "dependencies": {
     "chart.js": "^4.6.2",
