@@ -289,6 +289,26 @@ describe('DependencyService (FR6)', () => {
       );
     });
 
+    it('US9-2 AC4 does not offer Done tasks, since a Done prerequisite never blocks', () => {
+      const done = createTask({ title: 'Already done', status: TaskStatus.DONE });
+
+      const candidates = service.listCandidates(a.id, mona);
+
+      expect(candidates).not.toContainEqual(expect.objectContaining({ id: done.id }));
+      expect(candidates.map(({ title }) => title)).toEqual(['B', 'C']);
+    });
+
+    it('US9-2 AC4 offers a task again once it is reopened from Done', () => {
+      const reopened = createTask({ title: 'Reopened', status: TaskStatus.DONE });
+      taskRepository.update(reopened.id, { status: TaskStatus.IN_PROGRESS });
+
+      expect(service.listCandidates(a.id, mona)).toContainEqual({
+        id: reopened.id,
+        title: 'Reopened',
+        status: TaskStatus.IN_PROGRESS,
+      });
+    });
+
     it('US9-2 only a manager can list candidates or remove a dependency', () => {
       service.addDependency({ taskId: b.id, dependsOnId: a.id, user: mona });
 
