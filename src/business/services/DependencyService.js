@@ -113,7 +113,8 @@ class DependencyService {
    * @param {{ taskId: number, user: { id: number } }} query
    * @returns {{ id: number, title: string, status: string }[]} eligible prerequisites
    * requires: user is a manager of the task's project
-   * effects: returns same-project tasks excluding existing links and any choice that closes a cycle
+   * effects: returns same-project tasks excluding existing links, Done tasks (they never block)
+   *          and any choice that closes a cycle
    * modifies: nothing
    */
   listCandidates(taskId, user) {
@@ -130,6 +131,7 @@ class DependencyService {
       .filter(
         (candidate) =>
           candidate.id !== taskId &&
+          candidate.status !== TaskStatus.DONE &&
           !existing.has(candidate.id) &&
           !this.#wouldCreateCycle(taskId, candidate.id),
       )
