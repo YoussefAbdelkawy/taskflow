@@ -23,6 +23,15 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: End-to-end tests
         run: npm run test:e2e
+      - name: Install k6
+        uses: grafana/setup-k6-action@v1
+      - name: Load test (k6 smoke profile against a freshly seeded server)
+        run: |
+          npm run build
+          npm run seed
+          npm start &
+          for i in $(seq 30); do curl -fs http://localhost:3000/api/health && break; sleep 1; done
+          npm run test:load
       - name: Traceability matrix (stories of later turns may still be missing)
         run: npm run trace -- --allow-missing
       - name: Keep the Playwright report

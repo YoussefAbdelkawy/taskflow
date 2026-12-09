@@ -24,6 +24,7 @@
     "check": "npm run lint && npm run format:check && npm run test:coverage",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
+    "test:load": "k6 run tests/load/taskflow.k6.js",
     "test:api": "node --disable-warning=ExperimentalWarning scripts/api-tests.js",
     "trace": "node scripts/traceability.js"
   },

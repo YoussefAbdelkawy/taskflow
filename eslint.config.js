@@ -110,6 +110,12 @@ module.exports = [
     rules: { 'no-magic-numbers': 'off' },
   },
 
+  // k6 load tests (Lab 10) run inside k6, which uses ES modules and its own globals
+  {
+    files: ['tests/load/**/*.js'],
+    languageOptions: { sourceType: 'module', globals: { __ENV: 'readonly', __VU: 'readonly' } },
+  },
+
   // Config files at the root are not app code
   { files: ['*.config.js'], rules: { 'no-magic-numbers': 'off' } },
 
