@@ -23,8 +23,8 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: End-to-end tests
         run: npm run test:e2e
-      - name: Traceability matrix (stories of later turns may still be missing)
-        run: npm run trace -- --allow-missing
+      - name: Traceability matrix (fails if a user story has no test)
+        run: npm run trace
       - name: Keep the Playwright report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
