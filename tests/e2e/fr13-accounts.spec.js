@@ -25,7 +25,8 @@ test.describe('FR13 accounts', () => {
     await loginAs(page, 'karim');
     await page.goto('/');
 
-    await page.getByRole('link', { name: 'Open dashboard' }).click();
+    await expect(page.getByRole('link', { name: 'Get started' })).toHaveCount(0);
+    await page.getByRole('link', { name: 'Open dashboard' }).first().click();
     await expect(page).toHaveURL(/index\.html$/);
   });
 

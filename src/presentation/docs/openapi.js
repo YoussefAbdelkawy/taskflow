@@ -379,6 +379,32 @@ const paths = {
       },
     },
   },
+  '/api/auth/register': {
+    post: {
+      tags: ['Auth'],
+      summary: 'Sign up: create an account and receive a token (US13-2)',
+      description:
+        'Name up to 80 characters; a valid email not used yet; password 8–72 characters with a letter and a number.',
+      security: [],
+      requestBody: body(
+        {
+          type: 'object',
+          required: ['name', 'email', 'password'],
+          properties: {
+            name: { type: 'string' },
+            email: { type: 'string', format: 'email' },
+            password: { type: 'string', format: 'password' },
+          },
+        },
+        { name: 'Laila Hassan', email: 'laila@taskflow.test', password: 'Secret123' },
+      ),
+      responses: {
+        201: reply('Account created and logged in', ref('LoginResult')),
+        400: invalid,
+        409: error('An account with this email already exists'),
+      },
+    },
+  },
   '/api/auth/logout': {
     post: {
       tags: ['Auth'],

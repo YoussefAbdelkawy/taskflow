@@ -56,3 +56,12 @@ loginForm.addEventListener('submit', async (event) => {
     submitButton.disabled = false;
   }
 });
+
+// US13-3: the form always opens empty. Without this, Back (the browser's page cache) and
+// form restore bring back an email and password typed earlier. A password the browser itself
+// saved can still be offered by its password manager; that is the browser's choice, not ours.
+window.addEventListener('pageshow', () => {
+  loginForm.reset();
+  loginError.textContent = '';
+  submitButton.disabled = false;
+});

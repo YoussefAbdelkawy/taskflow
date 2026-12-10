@@ -10,7 +10,11 @@ const { createApp } = require('../../src/app');
 const PUBLIC = path.join(__dirname, '../../public');
 const APP_PAGES = fs
   .readdirSync(PUBLIC)
-  .filter((file) => file.endsWith('.html') && !['login.html', 'styleguide.html'].includes(file));
+  .filter(
+    (file) =>
+      file.endsWith('.html') &&
+      !['landing.html', 'login.html', 'register.html', 'styleguide.html'].includes(file),
+  );
 
 const loadsInOrder = (text, scripts) => {
   const positions = scripts.map((src) => text.indexOf(`src="${src}"`));

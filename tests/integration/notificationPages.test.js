@@ -8,7 +8,11 @@ const { createApp } = require('../../src/app');
 
 const APP_PAGES = fs
   .readdirSync(path.join(__dirname, '../../public'))
-  .filter((file) => file.endsWith('.html') && !['login.html', 'styleguide.html'].includes(file));
+  .filter(
+    (file) =>
+      file.endsWith('.html') &&
+      !['landing.html', 'login.html', 'register.html', 'styleguide.html'].includes(file),
+  );
 
 describe('FR12 pages', () => {
   const app = createApp(createContainer({ databasePath: ':memory:' }));
