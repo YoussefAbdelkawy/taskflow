@@ -12,6 +12,7 @@ function createRoutes({ controllers, authenticate }) {
   // 1. Public: no login needed
   router.get('/health', controllers.health.getStatus);
   router.post('/auth/login', controllers.auth.login);
+  router.post('/auth/register', controllers.auth.register); // FR13 US13-2 sign up
 
   // 2. Everything below needs a logged-in user (req.user)
   router.use(authenticate);

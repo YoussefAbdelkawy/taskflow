@@ -30,7 +30,7 @@ npm run seed
 npm start
 ```
 
-4. Open <http://localhost:3000> and log in as `mona@taskflow.test` (manager) or `karim@taskflow.test` (member). Every seeded user has the password `Password123!`. You land on the dashboard.
+4. Open <http://localhost:3000>. Visitors see the landing page: click **Get started** to create an account, or **Sign in** and use `mona@taskflow.test` (manager) or `karim@taskflow.test` (member). Every seeded user has the password `Password123!`. After signing in you land on the dashboard (`/index.html`).
 
 No build step is needed to run the app: the built stylesheet and icons in `public/css` and `public/vendor` are committed. Run `npm run build` only after changing `src/styles/app.css` or updating the design packages. 5. Follow **[docs/DEMO.md](docs/DEMO.md)** for the full Milestone 2 walkthrough and the Postman collection. 6. Open <http://localhost:3000/api-docs> to browse and try every endpoint in **Swagger UI**.
 

@@ -1,7 +1,48 @@
-const { ValidationError, UnauthorizedError } = require('../errors/AppError');
+const { ValidationError, UnauthorizedError, ConflictError } = require('../errors/AppError');
 
 const WRONG_LOGIN = 'Wrong email or password';
 const PLEASE_LOG_IN = 'Please log in';
+
+const NAME_MAX = 80;
+const PASSWORD_MIN = 8;
+const PASSWORD_MAX = 72; // long enough for passphrases, short enough to keep hashing cheap
+const EMAIL_FORMAT = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const LETTER_AND_DIGIT = /^(?=.*[a-z])(?=.*\d)/i;
+
+// Emails are compared in lower case, so "Sara@x.com" and "sara@x.com" are one account.
+const normaliseEmail = (email) =>
+  String(email ?? '')
+    .trim()
+    .toLowerCase();
+
+// Declarative: each field is a list of [broken?, message] rules; the first broken one wins.
+const SIGN_UP_RULES = Object.freeze({
+  name: [
+    [(name) => !name, 'Name is required'],
+    [(name) => name.length > NAME_MAX, `Name must be ${NAME_MAX} characters or fewer`],
+  ],
+  email: [
+    [(email) => !email, 'Email is required'],
+    [(email) => !EMAIL_FORMAT.test(email), 'Enter a valid email address'],
+  ],
+  password: [
+    [(password) => !password, 'Password is required'],
+    [
+      (password) => password.length < PASSWORD_MIN,
+      `Password must be at least ${PASSWORD_MIN} characters`,
+    ],
+    [
+      (password) => password.length > PASSWORD_MAX,
+      `Password must be ${PASSWORD_MAX} characters or fewer`,
+    ],
+    [(password) => !LETTER_AND_DIGIT.test(password), 'Password must contain a letter and a number'],
+  ],
+});
+
+const firstProblem = (fields) =>
+  Object.entries(SIGN_UP_RULES)
+    .flatMap(([field, rules]) => rules.map(([isBroken, message]) => ({ field, isBroken, message })))
+    .find(({ field, isBroken }) => isBroken(fields[field]))?.message;
 
 // Only these fields ever leave the service: never the passwordHash.
 const toPublicUser = ({ id, name, email }) => ({ id, name, email });
@@ -26,12 +67,41 @@ class AuthService {
     // Imperative: guard clauses, step by step
     if (!email || !password) throw new ValidationError('Email and password are required');
 
-    const user = this.userRepository.findByEmail(email);
+    const user = this.userRepository.findByEmail(normaliseEmail(email));
     if (!user) throw new UnauthorizedError(WRONG_LOGIN);
     if (!this.passwordHasher.verify(password, user.passwordHash)) {
       throw new UnauthorizedError(WRONG_LOGIN);
     }
 
+    return { token: this.sessionRepository.create(user.id), user: toPublicUser(user) };
+  }
+
+  /**
+   * US13-2: a visitor creates their own account and is logged in straight away.
+   * @param {{ name: string, email: string, password: string }} input
+   * @returns {{ token: string, user: { id: number, name: string, email: string } }}
+   * requires: nothing (every field is checked here)
+   * effects: saves a new user with a hashed password and starts a session; throws
+   *          ValidationError for the first invalid field, ConflictError if the email is used
+   * modifies: the users table and the session store
+   */
+  register({ name, email, password } = {}) {
+    const fields = {
+      name: String(name ?? '').trim(),
+      email: normaliseEmail(email),
+      password: String(password ?? ''),
+    };
+    const problem = firstProblem(fields);
+    if (problem) throw new ValidationError(problem);
+    if (this.userRepository.findByEmail(fields.email)) {
+      throw new ConflictError('An account with this email already exists');
+    }
+
+    const user = this.userRepository.create({
+      name: fields.name,
+      email: fields.email,
+      passwordHash: this.passwordHasher.hash(fields.password),
+    });
     return { token: this.sessionRepository.create(user.id), user: toPublicUser(user) };
   }
 

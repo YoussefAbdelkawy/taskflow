@@ -11,13 +11,13 @@
     <main class="grid min-h-screen lg:grid-cols-2">
       <section class="flex flex-col justify-center bg-card px-6 py-12 sm:px-12">
         <div class="mx-auto w-full max-w-sm">
-          <div class="flex items-center gap-2">
+          <a href="/" class="flex items-center gap-2" aria-label="TaskFlow home">
             <span
               class="grid size-8 place-items-center rounded-md bg-foreground text-sm font-bold text-background"
               >TF</span
             >
             <span class="font-semibold tracking-tight">TaskFlow</span>
-          </div>
+          </a>
           <h1 class="mt-8 text-3xl font-semibold">Sign in to TaskFlow</h1>
           <p class="mt-2 text-muted-foreground">Projects, tasks and reports for your team.</p>
 
@@ -51,6 +51,15 @@
             <p id="login-error" class="text-sm text-destructive" role="alert"></p>
             <button type="submit" class="btn w-full">Sign in</button>
           </form>
+
+          <p class="mt-6 text-sm text-muted-foreground">
+            New to TaskFlow?
+            <a
+              class="font-medium text-foreground underline-offset-4 hover:underline"
+              href="register.html"
+              >Create an account</a
+            >
+          </p>
 
           <p class="mt-6 text-xs text-muted-foreground">
             Demo accounts: <span class="font-mono">mona@taskflow.test</span> (manager) or
