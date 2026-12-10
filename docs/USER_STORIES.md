@@ -2,7 +2,7 @@
 
 Every story has an ID. Every test that checks a story has the ID in its `describe`, `it` or `test` title, so `npm run trace` can build [TRACEABILITY.md](TRACEABILITY.md) from the test files. Keep the table format: the script reads the first three columns.
 
-Owners: FR1 Nazmy · FR2 Youssef · FR3 Tony · FR4 Fady · FR5 Mostafa · FR6 Ali (Milestone 2) and FR7–FR12 (Milestone 3).
+Owners: FR1 Nazmy · FR2 Youssef · FR3 Tony · FR4 Fady · FR5 Mostafa · FR6 Ali (Milestone 2) and FR7–FR13 (Milestone 3).
 
 | ID     | FR   | Owner   | Story                                                                                                                                                                | Acceptance criteria                                                                                                                   |
 | ------ | ---- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
@@ -40,6 +40,9 @@ Owners: FR1 Nazmy · FR2 Youssef · FR3 Tony · FR4 Fady · FR5 Mostafa · FR6 A
 | US12-1 | FR12 | Tony    | As a user, I want to turn each notification type on or off so that I only get alerts I care about.                                                                   | AC1 four types · AC2 muted types not created · AC3 all on by default                                                                  |
 | US12-2 | FR12 | Tony    | As a user, I want a bell popover with my latest 5 notifications and "Mark all as read" so that I can clear alerts without leaving the page.                          | AC1 PATCH read-all · AC2 count refreshes within 10 s · AC3 click opens the task                                                       |
 | US12-3 | FR12 | Tony    | As an assignee, I want a notification when someone comments on my task so that I can respond.                                                                        | AC1 not for my own comments · AC2 respects US12-1 · AC3 includes the commenter's name                                                 |
+| US13-1 | FR13 | Youssef | As a visitor, I want a public home page that explains TaskFlow so that I can decide to sign up or log in.                                                            | AC1 / shows the landing page, not login · AC2 links to sign up and log in · AC3 a logged-in user is offered the dashboard             |
+| US13-2 | FR13 | Youssef | As a visitor, I want to create my own account so that I can use TaskFlow without asking an admin.                                                                    | AC1 201, logged in, no password returned · AC2 name, email and password validated (400) · AC3 a used email gets 409                   |
+| US13-3 | FR13 | Youssef | As a user, I want the login form to open empty so that nobody sees a previous email or password.                                                                     | AC1 no value in the HTML · AC2 cleared after Back and after logging out                                                               |
 
 ## Non-functional requirements added in Milestone 3
 
