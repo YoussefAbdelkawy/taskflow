@@ -1,5 +1,7 @@
 # TaskFlow – Task and Project Management System
 
+**Live demo:** <https://taskflow-production-b83252f0.up.railway.app> (hosted on Railway's free plan; it sleeps when idle, so the first visit can take a few seconds. Demo data is reloaded on every restart: `mona@taskflow.test` / `karim@taskflow.test`, password `Password123!`.)
+
 Software Construction & Testing, Winter 2026 — Team: Tony, Fady, Ali, Mostafa, Youssef, Nazmy.
 
 A web app where project managers create projects, assign tasks with due dates, and track progress, while team members update status, comment, get notified, and see recurring tasks appear automatically.
