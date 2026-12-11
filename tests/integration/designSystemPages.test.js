@@ -96,12 +96,13 @@ describe('design system pages', () => {
     ).toBe(true);
   });
 
-  it('login.html keeps the form ids and has the demo-account hint', async () => {
+  it('login.html keeps the form ids and shows no demo email or password', async () => {
     const { text } = await request(app).get('/login.html');
 
     expect(text).toContain('id="login-form"');
     expect(text).toContain('id="login-error"');
-    expect(text).toContain('mona@taskflow.test');
+    expect(text).not.toContain('mona@taskflow.test');
+    expect(text).not.toContain('Password123!');
     expect(text).not.toContain('<header id="app-header">'); // no shell on the login page
   });
 
