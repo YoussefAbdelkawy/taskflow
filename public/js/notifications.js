@@ -64,6 +64,7 @@
   }
 
   markAllButton.addEventListener('click', () => bell.markAllRead(load));
+  document.addEventListener(bell.READ_EVENT, load); // "Mark all as read" in the bell popover
   [allPanel, unreadPanel].forEach((panel) => ui.skeletonRows(panel));
   layout.userReady.then(load).catch((error) => ui.errorState(allPanel, error));
 })();
