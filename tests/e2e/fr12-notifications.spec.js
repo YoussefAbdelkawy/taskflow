@@ -152,6 +152,40 @@ test.describe('FR12 notifications page', () => {
     await expect(page.locator('#all-panel').getByRole('listitem')).toHaveCount(2);
   });
 
+  test('US12-2 "Mark all as read" in the bell also updates the open notifications page', async ({
+    page,
+    request,
+  }) => {
+    const mona = await apiAs(request, 'mona');
+    await mona.comment();
+    await loginAs(page, 'karim');
+    await page.goto('/notifications.html');
+    const allRows = page.locator('#all-panel').getByRole('listitem');
+    await expect(allRows.getByRole('button', { name: 'Mark as read' })).toHaveCount(1);
+
+    await bell(page).click();
+    await popover(page).getByRole('button', { name: 'Mark all as read' }).click();
+
+    await expect(allRows.getByRole('button', { name: 'Mark as read' })).toHaveCount(0);
+    await expect(page.locator('#unread-panel')).toContainText('You’re all caught up');
+  });
+
+  test('US12-2 a notification marked as read on the page shows as read in the bell', async ({
+    page,
+    request,
+  }) => {
+    const mona = await apiAs(request, 'mona');
+    await mona.comment();
+    await loginAs(page, 'karim');
+    await page.goto('/notifications.html');
+    await page.locator('#all-panel').getByRole('button', { name: 'Mark as read' }).click();
+    await expect(sidebarCount(page)).toBeHidden();
+
+    await bell(page).click();
+    await expect(popover(page).getByRole('listitem')).toHaveCount(1);
+    await expect(popover(page).getByRole('button', { name: 'Mark all as read' })).toBeDisabled();
+  });
+
   test('US12-2 a user with no notifications sees the empty state', async ({ page }) => {
     await loginAs(page, 'hany');
     await page.goto('/notifications.html');
