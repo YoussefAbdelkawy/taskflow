@@ -4,6 +4,7 @@
 // notifications.html. The shell (layout.js) dispatches "taskflow:open-notifications"; this
 // script takes the event over with preventDefault(), so the shell does not open the page.
 const bell = (() => {
+  const READ_EVENT = 'taskflow:notifications-read';
   const LATEST = 5;
   const MS_PER_MINUTE = 60000;
   const MINUTES_PER_HOUR = 60;
@@ -169,7 +170,11 @@ const bell = (() => {
     });
     markAllButton.addEventListener('click', () => {
       panel.focus(); // the button is about to be disabled, which would drop the focus
-      markAllRead(load);
+      // Tell the page too, so an open notifications.html stops showing them as unread
+      markAllRead(async () => {
+        await load();
+        document.dispatchEvent(new CustomEvent(READ_EVENT));
+      });
     });
     list = ui.el('div', { className: 'max-h-96 overflow-y-auto' });
     panel = ui.el(
@@ -234,5 +239,5 @@ const bell = (() => {
     if (!isInside) close();
   });
 
-  return { ...helpers, row, showEmpty, markAllRead };
+  return { ...helpers, row, showEmpty, markAllRead, READ_EVENT };
 })();
